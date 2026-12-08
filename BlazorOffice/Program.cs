@@ -1,19 +1,27 @@
 using BlazorOffice.Components;
 using Microsoft.AspNetCore.Components.Web;
-using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
-using Shiny.Blazor.Controls;
-using Shiny.Blazor.Controls.Office;
 
-var builder = WebAssemblyHostBuilder.CreateDefault(args);
+var builder = WebApplication.CreateBuilder(args);
 
-builder.RootComponents.Add<App>("#app");
-builder.RootComponents.Add<HeadOutlet>("head::after");
+builder.Services.AddRazorComponents()
+    .AddInteractiveServerComponents()
+    .AddInteractiveWebAssemblyComponents();
 
-builder.Services.AddScoped(_ => new HttpClient
+var app = builder.Build();
+
+if (!app.Environment.IsDevelopment())
 {
-    BaseAddress = new Uri(builder.HostEnvironment.BaseAddress)
-});
-builder.Services.AddShinyControls(_ => { });
-builder.Services.AddShinyOfficeDocumentStore();
+    app.UseExceptionHandler("/Error", createScopeForErrors: true);
+    app.UseHsts();
+}
 
-await builder.Build().RunAsync();
+app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
+app.UseHttpsRedirection();
+app.UseAntiforgery();
+app.MapStaticAssets();
+app.MapRazorComponents<App>()
+    .AddInteractiveServerRenderMode()
+    .AddInteractiveWebAssemblyRenderMode()
+    .AddAdditionalAssemblies(typeof(BlazorOffice.Client.ClientAssemblyMarker).Assembly);
+
+app.Run();
