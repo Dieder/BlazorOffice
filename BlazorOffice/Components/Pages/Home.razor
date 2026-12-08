@@ -1,0 +1,81 @@
+﻿@page "/"
+@inject ILogger<Home> Logger
+@inject IJSRuntime JS
+
+<PageTitle>Word Document Editor</PageTitle>
+
+<div class="document-page">
+    <div class="document-toolbar">
+        <div>
+            <label class="open-document-button" for="word-file">
+                Open Word document
+            </label>
+            <InputFile id="word-file"
+                       class="visually-hidden"
+                       accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                       OnChange="OpenDocumentAsync" />
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(fileName))
+        {
+            <span class="document-name" title="@fileName">@fileName</span>
+        }
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <div class="document-error" role="alert">@errorMessage</div>
+    }
+
+    <div class="document-editor">
+        <DocumentEditorView @ref="editor"
+                            AllowFileDrop="true"
+                            DocumentName="Document1"
+                            UserName="Blazor Office" />
+    </div>
+</div>
+
+@code {
+    private DocumentEditorView? editor;
+    private string? fileName;
+    private string? errorMessage;
+
+    private async Task OpenDocumentAsync(InputFileChangeEventArgs args)
+    {
+        errorMessage = null;
+
+        var file = args.File;
+        if (!file.Name.EndsWith(".docx", StringComparison.OrdinalIgnoreCase))
+        {
+            errorMessage = "Choose a .docx Word document.";
+            Logger.LogWarning("Rejected unsupported file {FileName}", file.Name);
+            await LogBrowserConsoleAsync("Document open rejected", errorMessage);
+            return;
+        }
+
+        try
+        {
+            await using var stream = file.OpenReadStream(25 * 1024 * 1024);
+            await editor!.OpenAsync(stream, file.Name);
+            fileName = file.Name;
+        }
+        catch (Exception exception)
+        {
+            errorMessage = $"The document could not be opened: {exception.Message}";
+            Logger.LogError(exception, "Failed to open Word document {FileName}", file.Name);
+            await LogBrowserConsoleAsync($"Failed to open {file.Name}", exception);
+        }
+    }
+
+    private async Task LogBrowserConsoleAsync(string message, object detail)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("console.error", message, detail);
+        }
+        catch (JSException)
+        {
+            // The server logger remains available if browser JS is unavailable.
+        }
+    }
+}
