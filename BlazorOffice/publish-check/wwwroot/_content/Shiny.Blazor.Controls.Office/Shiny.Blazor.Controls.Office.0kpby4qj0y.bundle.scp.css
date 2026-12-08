@@ -1,0 +1,4553 @@
+/* _content/Shiny.Blazor.Controls.Office/DocumentEditor.razor.rz.scp.css */
+.shiny-doc-editor[b-36jac2nvfg] {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+
+    /* The editor owns its own scrolling and selection; the browser's would fight both. */
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+    cursor: text;
+}
+
+/* SKCanvasView renders the <canvas> itself, so this has to cross a component boundary. */
+.shiny-doc-editor[b-36jac2nvfg]  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+/*
+    The real text input, parked at the caret. It is transparent and 1px wide rather than hidden or
+    offscreen: display:none and visibility:hidden cannot be focused, and an offscreen element makes
+    the browser scroll the page to it and puts the IME candidate window in the wrong place.
+*/
+.shiny-doc-editor-input[b-36jac2nvfg] {
+    position: absolute;
+    width: 1px;
+    padding: 0;
+    border: 0;
+    outline: none;
+    color: transparent;
+    background: transparent;
+    caret-color: transparent;
+    overflow: hidden;
+    white-space: pre;
+    z-index: 2;
+}
+
+/*
+    Spelling menu. Positioned from the canvas hit test, so it is absolute within the editor and has to
+    sit above both the canvas and the hidden input.
+*/
+.shiny-doc-spelling-menu[b-36jac2nvfg] {
+    position: absolute;
+    z-index: 10;
+    min-width: 160px;
+    padding: 4px 0;
+    border: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    border-radius: 8px;
+    background: var(--shiny-color-surface, #F6FAFE);
+    color: var(--shiny-color-on-surface, #161C23);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
+    font-size: 13px;
+}
+
+.shiny-doc-spelling-menu .doc-spell-item[b-36jac2nvfg] {
+    display: block;
+    width: 100%;
+    padding: 6px 12px;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.shiny-doc-spelling-menu .doc-spell-item:hover[b-36jac2nvfg] {
+    background: var(--shiny-color-surface-variant, #E8EEF6);
+}
+
+/* Corrections are the primary action; ignore/learn are secondary and read as such. */
+.shiny-doc-spelling-menu .doc-spell-action[b-36jac2nvfg] {
+    color: var(--shiny-color-on-surface-variant, #3B475B);
+}
+
+.shiny-doc-spelling-menu .doc-spell-empty[b-36jac2nvfg] {
+    padding: 6px 12px;
+    color: var(--shiny-color-on-surface-variant, #3B475B);
+    font-style: italic;
+}
+
+.shiny-doc-spelling-menu .doc-spell-sep[b-36jac2nvfg] {
+    height: 1px;
+    margin: 4px 0;
+    background: var(--shiny-color-outline-variant, #BBC7DF);
+}
+
+/*
+    Shown while a file is dragged over the editor.
+
+    An inset outline rather than a border: a border changes the element's box and shifts the canvas
+    underneath by a pixel as the highlight appears and disappears, which reads as the page twitching
+    every time the pointer crosses the edge.
+*/
+.shiny-office-drop-target[b-36jac2nvfg]::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 4;
+    border-radius: 4px;
+    outline: 2px dashed var(--shiny-color-primary, #0055D9);
+    outline-offset: -6px;
+    background: color-mix(in srgb, var(--shiny-color-primary, #0055D9) 8%, transparent);
+}
+
+/* The format painter is loaded: the pointer says so, the way Word's brush cursor does. */
+.shiny-doc-editor.painting[b-36jac2nvfg] {
+    cursor: copy;
+}
+/* _content/Shiny.Blazor.Controls.Office/DocumentEditorView.razor.rz.scp.css */
+/*
+    These bars host 30px pickers beside 24px icon buttons. The row height is set here, on the wrapper,
+    so every group in the ribbon is in step - left to each group, the picker would grow only its own
+    rows and the groups would stop lining up with one another. It goes on the ribbon element rather
+    than this wrapper because the ribbon sets the same property on itself, which would win over an
+    inherited value.
+*/
+.doc-toolbar[b-jt7wmejc0q]  .shiny-ribbon {
+    --shiny-ribbon-row-h: 32px;
+}
+
+/*
+    The ribbon is a flex item in the bar, so left alone it shrinks to its content and the strip's
+    surface stops where the last group does - the rest of the row falls through to whatever is behind
+    the editor, which reads as a bar that is missing its right-hand half.
+*/
+.doc-toolbar[b-jt7wmejc0q]  .shiny-ribbon {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.shiny-doc-editor-view[b-jt7wmejc0q] {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+}
+
+/* min-height:0 matters: without it the flex child refuses to shrink and the canvas overflows. */
+.doc-surface[b-jt7wmejc0q] {
+    flex: 1 1 auto;
+    min-height: 0;
+    position: relative;
+}
+
+/*
+    The row every toolbar control sits in.
+
+    ShinyToolbar puts ChildContent inside a plain block, so without this the controls are inline-level
+    boxes on a text line and align to the *text baseline* - which sits in a different place for a
+    button (its label), a select (its own metrics) and a swatch (its bottom edge). Making the row a
+    flex container replaces baseline alignment with centre alignment, which is the only thing that
+    puts every control on the same line.
+*/
+.doc-toolbar[b-jt7wmejc0q] {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+
+    /*
+        Visible, and it has to stay that way. Every picker in this row opens a popover positioned below
+        it, and CSS forces a scroll container on both axes the moment either one is not visible - so an
+        overflow-x:auto here to scroll a crowded bar would silently clip the font list, the colour
+        spectrum and the highlight gallery. A bar too narrow for its contents overflows instead, which
+        is what ShinyToolbar itself does and for the same reason.
+    */
+    overflow: visible;
+
+    /*
+        Wrap, because the alternative to wrapping is clipping. A bar this full does not fit a narrow
+        window, and scrolling it is not available: a scroll container clips on both axes, which would
+        take the popovers with it. ShinyToolbar applies its Height as a min-height, so a second row
+        makes the bar taller rather than being cut off by it.
+    */
+    flex-wrap: wrap;
+    row-gap: 4px;
+    align-content: center;
+}
+
+/*
+    One height for every control in the bar, set in one place. The pickers come from the core package
+    and size themselves from this variable, so a host that wants a chunkier toolbar changes one number.
+*/
+.doc-toolbar[b-jt7wmejc0q] { --shiny-picker-height: 30px; }
+
+/*
+    ::deep, because the highlight and insert buttons are separate components.
+    Blazor scopes a stylesheet to the markup in its own file, so a rule written as a bare .shiny-office-btn here
+    compiles to .shiny-office-btn[this-component] and cannot reach a button rendered by another one - which is
+    why those two triggers were coming out as unstyled browser default buttons, a different size and
+    on a different baseline from everything beside them. ::deep moves the scope onto .doc-toolbar, so
+    the rule reaches every descendant of the row whatever component drew it, host toolbar content
+    included.
+*/
+.doc-toolbar[b-jt7wmejc0q]  .shiny-office-btn {
+    /* inline-flex + centre is what centres the icon in the box. */
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+
+    /* Without border-box the 1px border is added to the 30px, so a button is 32px while a select next
+       to it is 30 - a two-pixel step that reads as exactly the kind of slight misalignment reported. */
+    box-sizing: border-box;
+    min-width: 30px;
+    height: var(--shiny-picker-height, 30px);
+    padding: 0 7px;
+    border: 1px solid transparent;
+    border-radius: 5px;
+    background: transparent;
+    color: inherit;
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.doc-toolbar[b-jt7wmejc0q]  .shiny-office-btn:hover:not(:disabled) { background: color-mix(in srgb, currentColor 10%, transparent); }
+
+.doc-toolbar[b-jt7wmejc0q]  .shiny-office-btn:disabled { opacity: 0.35; cursor: default; }
+
+/* The active state has to survive the hover background, hence the border as well as the fill. */
+.doc-toolbar[b-jt7wmejc0q]  .shiny-office-btn.on {
+    background: color-mix(in srgb, var(--shiny-color-primary, #0055D9) 22%, transparent);
+    border-color: color-mix(in srgb, var(--shiny-color-primary, #0055D9) 55%, transparent);
+}
+
+/*
+    The icons are inline SVG injected as a MarkupString, so they carry no CSS-isolation scope
+    attribute of their own and are only reachable through ::deep. They stroke in currentColor, which
+    is what makes one icon set follow the toolbar's colour, the theme and the disabled opacity.
+
+    display:block on the svg matters: an inline svg sits on a text baseline and leaves a few pixels of
+    descender space under it, which is enough to push the icon off-centre in a 30px button.
+*/
+.doc-toolbar[b-jt7wmejc0q]  .shiny-office-btn svg {
+    display: block;
+    flex: 0 0 auto;
+}
+
+/*
+    A separator is a <span>, and a span is display:inline, where width and height simply do not apply -
+    so before the row became a flex container this rule was drawing nothing at all. As a flex item the
+    span is blockified and the two dimensions take effect.
+*/
+.doc-sep[b-jt7wmejc0q] {
+    flex: 0 0 auto;
+    width: 1px;
+    height: 22px;
+    margin: 0 3px;
+    background: var(--shiny-color-outline, #6C788D);
+}
+
+/* The zoom percentage between the two buttons. Tabular figures so the row does not shuffle sideways
+   as the number changes width — 100% is narrower than 125%, and a control that twitches while you
+   hold a button down reads as broken. */
+.zoom-readout[b-jt7wmejc0q] {
+    display: inline-block;
+    min-width: 42px;
+    text-align: center;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    color: var(--shiny-color-on-surface-variant, #3B475B);
+}
+
+/* The body under the ribbon: the navigation pane, when open, beside the page. */
+.doc-body[b-jt7wmejc0q] {
+    display: flex;
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.doc-nav[b-jt7wmejc0q] {
+    display: flex;
+    flex-direction: column;
+    flex: 0 0 220px;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 6px 0;
+    border-right: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    background: var(--shiny-color-surface-container-low, #EFF4FB);
+    color: var(--shiny-color-on-surface, #161C23);
+    font-size: 13px;
+}
+
+.doc-nav-title[b-jt7wmejc0q] {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 2px 8px 8px 12px;
+    font-weight: 600;
+}
+
+.doc-nav-close[b-jt7wmejc0q] {
+    display: inline-flex;
+    padding: 3px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+}
+
+.doc-nav-empty[b-jt7wmejc0q] {
+    padding: 4px 12px;
+    color: var(--shiny-color-on-surface-variant, #3B475B);
+}
+
+.doc-nav-item[b-jt7wmejc0q] {
+    display: block;
+    width: 100%;
+    padding-top: 5px;
+    padding-bottom: 5px;
+    padding-right: 8px;
+    border: 0;
+    border-left: 3px solid transparent;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+}
+
+.doc-nav-item:hover[b-jt7wmejc0q] { background: color-mix(in srgb, currentColor 8%, transparent); }
+
+.doc-nav-item.on[b-jt7wmejc0q] {
+    border-left-color: var(--shiny-color-primary, #0055D9);
+    background: color-mix(in srgb, var(--shiny-color-primary, #0055D9) 12%, transparent);
+}
+
+/* The way back out of Read Mode, which hides the ribbon it was entered from. */
+.doc-readmode-exit[b-jt7wmejc0q] {
+    position: absolute;
+    z-index: 30;
+    top: 10px;
+    right: 18px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    border-radius: 999px;
+    background: var(--shiny-color-surface, #F6FAFE);
+    color: var(--shiny-color-on-surface, #161C23);
+    font: inherit;
+    font-size: 13px;
+    box-shadow: 0 4px 12px rgb(0 0 0 / 18%);
+    cursor: pointer;
+}
+
+/* The dialogs: header/footer, replace, link, comment, bookmark, footnote, watermark, word count, symbol.
+   Positioned against the editor rather than the page, because they are chrome about the document. */
+.dialog-backdrop[b-jt7wmejc0q] {
+    position: absolute;
+    inset: 0;
+    z-index: 40;
+}
+
+.dialog[b-jt7wmejc0q] {
+    position: absolute;
+    z-index: 41;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: min(360px, calc(100% - 32px));
+    max-height: calc(100% - 32px);
+    overflow-y: auto;
+    box-sizing: border-box;
+    padding: 14px;
+    border: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    border-radius: var(--shiny-radius-md, 10px);
+    background: var(--shiny-color-surface, #F6FAFE);
+    color: var(--shiny-color-on-surface, #161C23);
+    box-shadow: 0 12px 32px rgb(0 0 0 / 28%);
+}
+
+.dialog-wide[b-jt7wmejc0q] { width: min(460px, calc(100% - 32px)); }
+
+.dialog-title[b-jt7wmejc0q] {
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.dialog-label[b-jt7wmejc0q] {
+    font-size: 13px;
+    color: var(--shiny-color-on-surface-variant, #3B475B);
+}
+
+.dialog-input[b-jt7wmejc0q] {
+    padding: 7px 9px;
+    border: 1px solid var(--shiny-color-outline, #6C788D);
+    border-radius: var(--shiny-radius-sm, 6px);
+    background: var(--shiny-color-surface-container-lowest, #FFFFFF);
+    color: inherit;
+    font: inherit;
+}
+
+.dialog-textarea[b-jt7wmejc0q] {
+    min-height: 80px;
+    resize: vertical;
+}
+
+.dialog-checks[b-jt7wmejc0q] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    font-size: 13px;
+}
+
+.dialog-status[b-jt7wmejc0q] {
+    min-height: 1.2em;
+    font-size: 12px;
+    color: var(--shiny-color-on-surface-variant, #3B475B);
+}
+
+.dialog-error[b-jt7wmejc0q] { color: var(--shiny-color-error, #C20014); }
+
+.dialog-list[b-jt7wmejc0q] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.dialog-list button[b-jt7wmejc0q],
+.dialog-actions button[b-jt7wmejc0q],
+.dialog-symbols button[b-jt7wmejc0q] {
+    padding: 6px 14px;
+    border: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    border-radius: var(--shiny-radius-sm, 6px);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+.dialog-list button[b-jt7wmejc0q] { padding: 4px 10px; font-size: 13px; }
+
+.dialog-symbols[b-jt7wmejc0q] {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(34px, 1fr));
+    gap: 4px;
+}
+
+.dialog-symbols button[b-jt7wmejc0q] {
+    padding: 6px 0;
+    font-size: 17px;
+}
+
+.dialog-symbols button:hover[b-jt7wmejc0q],
+.dialog-list button:hover[b-jt7wmejc0q] { background: color-mix(in srgb, currentColor 8%, transparent); }
+
+.dialog-stats[b-jt7wmejc0q] {
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.dialog-stats td[b-jt7wmejc0q] { padding: 3px 0; }
+.dialog-stats td:last-child[b-jt7wmejc0q] { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+
+.dialog-actions[b-jt7wmejc0q] {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.dialog-actions .dialog-primary[b-jt7wmejc0q] {
+    border-color: transparent;
+    background: var(--shiny-color-primary, #0055D9);
+    color: var(--shiny-color-on-primary, #FFFFFF);
+}
+
+/*
+    A pinned Theme puts .shiny-theme-dark / .shiny-theme-light on this root (OfficeScheme.ScopeClass),
+    which re-derives every --shiny-color-* token beneath it, so the ribbon, its pickers and the rest of
+    the chrome match the canvas instead of the page. The root also takes the scope's own ink and
+    ground: chrome whose text only inherits its colour would otherwise keep the page's ink - dark text
+    on the scoped dark surface.
+*/
+.shiny-doc-editor-view.shiny-office-scoped[b-jt7wmejc0q] {
+    color: var(--shiny-color-on-surface, #161C23);
+    background: var(--shiny-color-surface, #F6FAFE);
+}
+
+/* ---- the Word shell ---- */
+
+/* The shell is a child component: its root carries its own scope, so it is reached with ::deep. */
+.shiny-doc-editor-view.has-shell[b-jt7wmejc0q] >  .office-shell {
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.shiny-doc-editor-view.has-shell .doc-surface[b-jt7wmejc0q] {
+    height: 100%;
+}
+
+.doc-comments-new[b-jt7wmejc0q] {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 26px;
+    padding: 0 8px;
+    border: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    border-radius: 4px;
+    background: var(--shiny-color-surface, #F6FAFE);
+    color: inherit;
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.doc-comments-new:hover:not(:disabled)[b-jt7wmejc0q] { background: color-mix(in srgb, currentColor 8%, transparent); }
+
+.doc-comments-new:disabled[b-jt7wmejc0q] { opacity: 0.45; cursor: default; }
+
+.doc-comments-empty[b-jt7wmejc0q] {
+    padding: 12px 2px;
+    color: var(--shiny-color-on-surface-variant, #3B475B);
+    line-height: 1.45;
+}
+
+.doc-comments[b-jt7wmejc0q] {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.doc-comment[b-jt7wmejc0q] {
+    border: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    border-radius: 6px;
+    background: var(--shiny-color-surface, #F6FAFE);
+    overflow: hidden;
+}
+
+/* The comment the caret is in, marked the way Word marks the active card: the accent down its edge. */
+.doc-comment.on[b-jt7wmejc0q] {
+    border-color: var(--shiny-color-primary, #0055D9);
+    box-shadow: inset 3px 0 0 var(--shiny-color-primary, #0055D9);
+}
+
+.doc-comment-head[b-jt7wmejc0q] {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 8px 0 10px;
+}
+
+.doc-comment-avatar[b-jt7wmejc0q] {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--shiny-color-primary-container, #C2D8FA);
+    color: var(--shiny-color-on-primary-container, #124294);
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.doc-comment-meta[b-jt7wmejc0q] {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.doc-comment-author[b-jt7wmejc0q] {
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.doc-comment-date[b-jt7wmejc0q] {
+    color: var(--shiny-color-on-surface-variant, #3B475B);
+    font-size: 11px;
+}
+
+.doc-comment-delete[b-jt7wmejc0q] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    opacity: 0.7;
+}
+
+.doc-comment-delete:hover:not(:disabled)[b-jt7wmejc0q] { opacity: 1; background: color-mix(in srgb, currentColor 10%, transparent); }
+
+.doc-comment-delete:disabled[b-jt7wmejc0q] { opacity: 0.3; cursor: default; }
+
+.doc-comment-body[b-jt7wmejc0q] {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 100%;
+    padding: 6px 10px 10px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    align-items: flex-start;
+    cursor: pointer;
+}
+
+.doc-comment-quote[b-jt7wmejc0q] {
+    padding-left: 8px;
+    border-left: 2px solid var(--shiny-color-outline-variant, #BBC7DF);
+    color: var(--shiny-color-on-surface-variant, #3B475B);
+    font-size: 12px;
+    font-style: italic;
+}
+
+.doc-comment-text[b-jt7wmejc0q] {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    line-height: 1.4;
+}
+
+/* A printed page is white paper in both schemes. */
+.doc-print-preview[b-jt7wmejc0q] {
+    display: block;
+    max-width: 100%;
+    margin: 0 auto;
+    background: #FFFFFF;
+    box-shadow: 0 1px 6px color-mix(in srgb, currentColor 30%, transparent);
+}
+/* _content/Shiny.Blazor.Controls.Office/DocumentView.razor.rz.scp.css */
+.shiny-document[b-kogw9xrx4a] {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    outline: none;
+
+    /* The viewer owns its own scrolling, so browser text selection only fights it. */
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+}
+
+/* SKCanvasView renders the <canvas> itself, so this rule has to cross a component boundary.
+   Without ::deep the scope attribute never lands on that element, the rule silently does nothing,
+   and the canvas keeps its intrinsic 300x150 default. */
+.shiny-document[b-kogw9xrx4a]  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+/* _content/Shiny.Blazor.Controls.Office/FormulaAssistPopup.razor.rz.scp.css */
+.sheet-assist[b-y9ezrr21m3] {
+    position: absolute;
+    z-index: 20;
+    min-width: 200px;
+    max-width: 360px;
+    border: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    border-radius: 4px;
+    background: var(--shiny-color-surface-container-high, #E2E6EA);
+    color: var(--shiny-color-on-surface, #161C23);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+    font-size: 12px;
+    overflow: hidden;
+}
+
+.sheet-assist__hint[b-y9ezrr21m3] {
+    padding: 4px 8px;
+    font-family: var(--shiny-type-font-family-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sheet-assist__list[b-y9ezrr21m3] {
+    list-style: none;
+    margin: 0;
+    padding: 2px 0;
+    max-height: 220px;
+    overflow-y: auto;
+}
+
+.sheet-assist__item[b-y9ezrr21m3] {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 3px 8px;
+    cursor: pointer;
+}
+
+.sheet-assist__item.is-active[b-y9ezrr21m3],
+.sheet-assist__item:hover[b-y9ezrr21m3] {
+    background: var(--shiny-color-secondary-container, #D0D6DC);
+    color: var(--shiny-color-on-secondary-container, #3E4652);
+}
+
+.sheet-assist__name[b-y9ezrr21m3] {
+    font-weight: 600;
+}
+
+.sheet-assist__kind[b-y9ezrr21m3] {
+    opacity: 0.7;
+    font-style: italic;
+}
+
+.sheet-assist__description[b-y9ezrr21m3] {
+    padding: 4px 8px 6px;
+    border-top: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    color: var(--shiny-color-on-surface-variant, #3B475B);
+    white-space: normal;
+}
+/* _content/Shiny.Blazor.Controls.Office/FormulaBar.razor.rz.scp.css */
+.shiny-formula-bar[b-b915c2xgry] {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 6px;
+    border-bottom: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    background: var(--shiny-color-surface, #F6FAFE);
+}
+
+.shiny-formula-name[b-b915c2xgry] {
+    box-sizing: border-box;
+    flex: 0 0 auto;
+    width: 88px;
+    height: 26px;
+    padding: 0 6px;
+    border: 1px solid var(--shiny-color-outline, #6C788D);
+    border-radius: 4px;
+    background: var(--shiny-color-surface, #F6FAFE);
+    color: inherit;
+    font: inherit;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    outline: none;
+}
+
+.shiny-formula-fx[b-b915c2xgry] {
+    flex: 0 0 auto;
+    padding: 0 2px;
+    color: var(--shiny-color-on-surface-variant, #3B475B);
+    font-size: 12px;
+    font-style: italic;
+}
+
+/* Monospace on purpose: a formula is code, and column alignment is what makes a long nested one
+   readable at all. */
+.shiny-formula-input[b-b915c2xgry] {
+    box-sizing: border-box;
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 26px;
+    padding: 0 8px;
+    border: 1px solid var(--shiny-color-outline, #6C788D);
+    border-radius: 4px;
+    background: var(--shiny-color-surface, #F6FAFE);
+    color: inherit;
+    font-family: var(--shiny-type-font-family-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+    font-size: 12px;
+    outline: none;
+}
+
+.shiny-formula-input:focus[b-b915c2xgry],
+.shiny-formula-name:focus[b-b915c2xgry] {
+    border-color: var(--shiny-spreadsheet-selection, #217a3c);
+}
+
+/* The autocomplete list hangs off the field, so the field is its positioning box. */
+.shiny-formula-field[b-b915c2xgry] {
+    position: relative;
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.shiny-formula-field .shiny-formula-input[b-b915c2xgry] {
+    width: 100%;
+}
+
+.shiny-formula-input:read-only[b-b915c2xgry] {
+    background: var(--shiny-color-surface-variant, #E8EEF6);
+    color: var(--shiny-color-on-surface-variant, #3B475B);
+}
+/* _content/Shiny.Blazor.Controls.Office/NotebookEditor.razor.rz.scp.css */
+.shiny-notebook-editor[b-1icpxyajm1] {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    outline: none;
+    user-select: none;
+    -webkit-user-select: none;
+
+    /*
+        The canvas owns every gesture on it, ink included. Without this the browser claims a drag as a
+        scroll or a pinch before the first pointermove reaches Blazor, which on a touch screen means a
+        stroke that starts and then vanishes as the page pans out from under it.
+    */
+    touch-action: none;
+    cursor: default;
+}
+
+/* SKCanvasView renders the <canvas> itself, so this has to cross a component boundary. */
+.shiny-notebook-editor[b-1icpxyajm1]  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+/*
+    The real text input, parked at the caret. Transparent and 1px wide rather than hidden or
+    offscreen: display:none and visibility:hidden cannot be focused, and an offscreen element makes
+    the browser scroll the page to it and puts the IME candidate window in the wrong place.
+*/
+.shiny-notebook-editor-input[b-1icpxyajm1] {
+    position: absolute;
+    width: 1px;
+    padding: 0;
+    border: 0;
+    outline: none;
+    color: transparent;
+    background: transparent;
+    caret-color: transparent;
+    overflow: hidden;
+    white-space: pre;
+    z-index: 2;
+}
+/* _content/Shiny.Blazor.Controls.Office/NotebookEditorView.razor.rz.scp.css */
+/*
+    This bar hosts 30px pickers beside 24px icon buttons. The row height is set here, on the wrapper,
+    so every group in the ribbon is in step — left to each group, the picker would grow only its own
+    rows and the groups would stop lining up with one another. It goes on the ribbon element rather
+    than on this wrapper because the ribbon sets the same property on itself, which would win over an
+    inherited value.
+*/
+.notebook-toolbar[b-fl8asvytyj]  .shiny-ribbon {
+    --shiny-ribbon-row-h: 32px;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.shiny-notebook-editor-view[b-fl8asvytyj] {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    background: var(--shiny-color-surface, #F6FAFE);
+    color: var(--shiny-color-on-surface, #161C23);
+}
+
+/*
+    The section tabs. A horizontal scroller rather than a wrapping row: a notebook with a dozen
+    sections would otherwise grow a second and third band of tabs and push the canvas off the bottom
+    of the viewport, which is a layout that gets worse the more the control is used.
+*/
+.notebook-sections[b-fl8asvytyj] {
+    flex: 0 0 auto;
+    display: flex;
+    gap: 2px;
+    padding: 0 6px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: thin;
+    border-bottom: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    background: var(--shiny-color-surface-container-low, #EFF4FB);
+}
+
+.notebook-section[b-fl8asvytyj] {
+    flex: 0 0 auto;
+    appearance: none;
+    border: 0;
+
+    /* The colour bar that identifies the section; the inline style supplies the colour itself. */
+    border-bottom: 3px solid transparent;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 13px;
+    padding: 8px 14px 6px;
+    cursor: pointer;
+    white-space: nowrap;
+    border-radius: 6px 6px 0 0;
+}
+
+.notebook-section:hover[b-fl8asvytyj] {
+    background: var(--shiny-color-surface-container, #E8EEF6);
+}
+
+.notebook-section.is-current[b-fl8asvytyj] {
+    font-weight: 600;
+    background: var(--shiny-color-surface, #F6FAFE);
+}
+
+.notebook-body[b-fl8asvytyj] {
+    flex: 1 1 auto;
+    display: flex;
+    min-height: 0;
+}
+
+/* min-height:0 matters: without it the flex child refuses to shrink and the canvas overflows. */
+.notebook-surface[b-fl8asvytyj] {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    position: relative;
+}
+
+.notebook-pages[b-fl8asvytyj] {
+    flex: 0 0 auto;
+    width: 190px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 6px;
+    overflow-y: auto;
+    border-left: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    background: var(--shiny-color-surface-container-low, #EFF4FB);
+}
+
+.notebook-page[b-fl8asvytyj] {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    padding: 7px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+.notebook-page:hover[b-fl8asvytyj] {
+    background: var(--shiny-color-surface-container, #E8EEF6);
+}
+
+.notebook-page.is-current[b-fl8asvytyj] {
+    background: color-mix(in srgb, var(--shiny-color-primary, #0055D9) 15%, transparent);
+    font-weight: 600;
+}
+
+.notebook-page-title[b-fl8asvytyj] {
+    font-size: 13px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.notebook-page-when[b-fl8asvytyj] {
+    font-size: 11px;
+    opacity: .6;
+}
+
+.notebook-status[b-fl8asvytyj] {
+    flex: 0 0 auto;
+    padding: 4px 10px;
+    border-top: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    color: var(--shiny-color-on-surface-variant, #3B475B);
+    font-size: 12px;
+}
+
+/*
+    The nib picker. Declared here in markup rather than reached through ::deep, because a scoped rule
+    only ever matches elements written in this file's own .razor - and this select is.
+*/
+.notebook-width[b-fl8asvytyj] {
+    height: 30px;
+    font: inherit;
+    font-size: 13px;
+    padding: 0 6px;
+    border-radius: 6px;
+    border: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    background: var(--shiny-color-surface, #F6FAFE);
+    color: var(--shiny-color-on-surface, #161C23);
+}
+
+
+/*
+    The Office toolbar buttons, restated here.
+
+    The highlight picker, the colour picker and the insert menu are separate components, and Blazor
+    scopes a stylesheet to the markup written in its own file - so the `.shiny-office-btn` rules in the
+    document, slide and spreadsheet views compile to `.shiny-office-btn[that-view]` and cannot reach a
+    button this one rendered. This view never restated them, which left the highlight control with no
+    styling at all: a native <button> drawn as a solid slab beside 16px glyphs, with its chevron as a
+    second slab next to it. It looked like the wrong control in the wrong place; it was the right
+    control with no CSS.
+
+    ::deep moves the scope onto .notebook-toolbar, so the rules reach every descendant of the bar
+    whatever component drew it.
+*/
+.notebook-toolbar[b-fl8asvytyj]  .shiny-office-btn {
+    /* inline-flex + centre is what centres the icon in the box. */
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+
+    /* Without border-box the 1px border is added to the height, so a button is 32px while a picker
+       next to it is 30 - a two-pixel step that reads as a slight misalignment. */
+    box-sizing: border-box;
+    min-width: 30px;
+    height: var(--shiny-picker-height, 30px);
+    padding: 0 7px;
+    border: 1px solid transparent;
+    border-radius: 5px;
+    background: transparent;
+    color: inherit;
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.notebook-toolbar[b-fl8asvytyj]  .shiny-office-btn:hover:not(:disabled) {
+    background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.notebook-toolbar[b-fl8asvytyj]  .shiny-office-btn:disabled { opacity: 0.35; cursor: default; }
+
+/* The active state has to survive the hover background, hence the border as well as the fill. */
+.notebook-toolbar[b-fl8asvytyj]  .shiny-office-btn.on {
+    background: color-mix(in srgb, var(--shiny-color-primary, #0055D9) 22%, transparent);
+    border-color: color-mix(in srgb, var(--shiny-color-primary, #0055D9) 55%, transparent);
+}
+
+/*
+    The icons are inline SVG injected as a MarkupString, so they carry no CSS-isolation scope attribute
+    of their own and are only reachable through ::deep. display:block matters: an inline svg sits on a
+    text baseline and leaves a few pixels of descender under it, which is enough to push the icon
+    off-centre in a 30px button.
+*/
+.notebook-toolbar[b-fl8asvytyj]  .shiny-office-btn svg {
+    display: block;
+    flex: 0 0 auto;
+}
+
+/* The chevron half of a split picker is narrower than a command button and carries no padding of its
+   own, or the pair reads as two buttons rather than one control with a menu. */
+.notebook-toolbar[b-fl8asvytyj]  .shiny-office-btn-chevron {
+    min-width: 20px;
+    padding: 0 2px;
+}
+
+/*
+    A pinned Theme puts .shiny-theme-dark / .shiny-theme-light on this root (OfficeScheme.ScopeClass),
+    which re-derives every --shiny-color-* token beneath it, so the ribbon, its pickers and the rest of
+    the chrome match the canvas instead of the page. The root also takes the scope's own ink and
+    ground: chrome whose text only inherits its colour would otherwise keep the page's ink - dark text
+    on the scoped dark surface.
+*/
+.shiny-notebook-editor-view.shiny-office-scoped[b-fl8asvytyj] {
+    color: var(--shiny-color-on-surface, #161C23);
+    background: var(--shiny-color-surface, #F6FAFE);
+}
+/* _content/Shiny.Blazor.Controls.Office/OfficeFindBar.razor.rz.scp.css */
+/*
+    The find control on the three Office toolbars.
+
+    Declared here in markup rather than built in C#, because Blazor's scoped CSS attaches its scope id
+    to elements written in a .razor file only - a rule targeting an element a RenderTreeBuilder made
+    would compile fine and match nothing.
+*/
+.shiny-office-find[b-u7x524knsv] {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+
+    /* The toolbar row is a flex container and a flex item shrinks by default, so without this the box
+       squashes below its own width as soon as the bar runs out of room instead of the bar scrolling. */
+    flex: 0 0 auto;
+}
+
+.find-box[b-u7x524knsv] {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 30px;
+    padding: 0 8px;
+    border-radius: 5px;
+    border: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    background: var(--shiny-color-surface, #F6FAFE);
+}
+
+.find-box:focus-within[b-u7x524knsv] {
+    border-color: var(--shiny-color-primary, #0055D9);
+}
+
+.find-glass[b-u7x524knsv] {
+    display: inline-flex;
+    color: var(--shiny-color-on-surface-variant, #3B475B);
+}
+
+.find-glass[b-u7x524knsv]  svg {
+    display: block;
+}
+
+.find-input[b-u7x524knsv] {
+    width: 130px;
+    border: 0;
+    outline: 0;
+    padding: 0;
+    font: inherit;
+    font-size: 13px;
+    background: transparent;
+    color: var(--shiny-color-on-surface, #161C23);
+}
+
+.find-input:disabled[b-u7x524knsv] {
+    opacity: 0.5;
+}
+
+.find-count[b-u7x524knsv] {
+    /* Wide enough for "12/34" so the arrows beside it do not shuffle sideways as the count grows a
+       digit, which on a held-down arrow reads as the whole bar twitching. */
+    min-width: 44px;
+    text-align: center;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    color: var(--shiny-color-on-surface-variant, #3B475B);
+}
+/* _content/Shiny.Blazor.Controls.Office/OfficeHighlightButton.razor.rz.scp.css */
+/*
+    The split highlight button and its gallery.
+
+    Shared shell classes (.shiny-office-picker, .shiny-office-backdrop, .shiny-office-panel) are
+    repeated in OfficeInsertMenu.razor.css rather than factored out: Blazor's scoped CSS is per
+    component, so a shared file would have to be unscoped and would then leak these names into every
+    consuming app.
+*/
+.shiny-office-picker[b-xhtvofoljk] {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+
+    /* The toolbar row is a flex container, and a flex item shrinks by default - so without this the
+       button squashes below its own width as soon as the bar runs out of room, instead of the bar
+       scrolling. */
+    flex: 0 0 auto;
+}
+
+.shiny-office-backdrop[b-xhtvofoljk] {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+}
+
+.shiny-office-panel[b-xhtvofoljk] {
+    /* Load-bearing, not cosmetic: the panel carries `popover` so a clipping host can raise it into the
+       top layer, and the UA stylesheet gives every [popover] `display: none` until it is shown. Without
+       an explicit display here the panel is invisible anywhere it is NOT inside such a host. */
+    display: block;
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    z-index: 41;
+    padding: 8px;
+    border-radius: 8px;
+    background: var(--shiny-color-surface, #F6FAFE);
+    border: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+}
+
+.shiny-office-btn-chevron[b-xhtvofoljk] {
+    min-width: 18px;
+    padding: 0 1px;
+}
+
+.shiny-office-btn-chevron[b-xhtvofoljk]  svg {
+    display: block;
+}
+
+/*
+    The letter with its colour bar underneath - the same mark Word and PowerPoint use, and now the
+    same 24x24 artwork as every other toolbar icon rather than a styled letter next to them.
+*/
+.hl-glyph[b-xhtvofoljk] {
+    display: inline-flex;
+    align-items: center;
+    line-height: 1;
+}
+
+/*
+    ::deep because the icon arrives as a MarkupString and carries no scope attribute of its own.
+
+    The bar is the one part of the set that is not currentColor: it shows the colour the button would
+    apply, which is the whole reason the highlight control is an exception to the monochrome rule. The
+    stroke is what keeps a white or pale swatch from vanishing into the toolbar, and it is drawn under
+    the fill so it does not eat into a 3px bar.
+*/
+.hl-glyph[b-xhtvofoljk]  svg {
+    display: block;
+}
+
+.hl-glyph[b-xhtvofoljk]  rect {
+    fill: var(--hl-swatch, currentColor);
+    stroke: color-mix(in srgb, currentColor 40%, transparent);
+    stroke-width: 0.9;
+    paint-order: stroke fill;
+}
+
+.hl-grid[b-xhtvofoljk] {
+    display: grid;
+    grid-template-columns: repeat(8, 20px);
+    gap: 4px;
+}
+
+.hl-swatch[b-xhtvofoljk] {
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    cursor: pointer;
+    border-radius: 3px;
+    border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+}
+
+.hl-swatch.on[b-xhtvofoljk] {
+    outline: 2px solid var(--shiny-color-primary, #0055D9);
+    outline-offset: 1px;
+}
+
+.hl-clear[b-xhtvofoljk] {
+    width: 100%;
+    margin-top: 8px;
+    padding: 5px 8px;
+    cursor: pointer;
+    font-size: 12px;
+    border-radius: 4px;
+    border: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    background: transparent;
+    color: inherit;
+}
+
+.hl-clear:hover[b-xhtvofoljk] {
+    background: var(--shiny-color-surface-variant, #E8EEF6);
+}
+/* _content/Shiny.Blazor.Controls.Office/OfficeInsertMenu.razor.rz.scp.css */
+/*
+    The insert gallery: shapes, the table grid, and the picture button.
+
+    The shell classes at the top are deliberately the same names as in OfficeHighlightButton.razor.css
+    and deliberately duplicated - see the note there.
+*/
+.shiny-office-picker[b-gbnlw1h03b] {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+
+    /* The toolbar row is a flex container, and a flex item shrinks by default - so without this the
+       button squashes below its own width as soon as the bar runs out of room, instead of the bar
+       scrolling. */
+    flex: 0 0 auto;
+}
+
+.shiny-office-backdrop[b-gbnlw1h03b] {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+}
+
+.shiny-office-panel[b-gbnlw1h03b] {
+    /* Load-bearing, not cosmetic: the panel carries `popover` so a clipping host can raise it into the
+       top layer, and the UA stylesheet gives every [popover] `display: none` until it is shown. Without
+       an explicit display here the panel is invisible anywhere it is NOT inside such a host. */
+    display: block;
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    z-index: 41;
+    padding: 8px;
+    border-radius: 8px;
+    background: var(--shiny-color-surface, #F6FAFE);
+    border: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+}
+
+/*
+    The file input is the button.
+
+    Kept in the layout and made invisible rather than display:none - a hidden input cannot be reached
+    by the keyboard, so the label would be focusable and pressing it would do nothing.
+*/
+.shiny-office-btn-file[b-gbnlw1h03b] {
+    position: relative;
+    overflow: hidden;
+    cursor: pointer;
+}
+
+.shiny-office-btn-file[b-gbnlw1h03b]  input[type="file"] {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+    font-size: 0;
+}
+
+.shape-grid[b-gbnlw1h03b] {
+    display: grid;
+    grid-template-columns: repeat(5, 28px);
+    gap: 3px;
+}
+
+.shape-cell[b-gbnlw1h03b] {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    cursor: pointer;
+    font-size: 15px;
+    line-height: 1;
+    border-radius: 4px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: inherit;
+}
+
+.shape-cell:hover[b-gbnlw1h03b] {
+    border-color: var(--shiny-color-outline-variant, #BBC7DF);
+    background: var(--shiny-color-surface-variant, #E8EEF6);
+}
+
+.table-grid[b-gbnlw1h03b] {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.table-row[b-gbnlw1h03b] {
+    display: flex;
+    gap: 2px;
+}
+
+.table-cell[b-gbnlw1h03b] {
+    width: 16px;
+    height: 16px;
+    padding: 0;
+    cursor: pointer;
+    border-radius: 2px;
+    border: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    background: transparent;
+}
+
+.table-cell.on[b-gbnlw1h03b] {
+    border-color: var(--shiny-color-primary, #0055D9);
+    background: color-mix(in srgb, var(--shiny-color-primary, #0055D9) 30%, transparent);
+}
+
+.table-caption[b-gbnlw1h03b] {
+    margin-top: 6px;
+    text-align: center;
+    font-size: 11px;
+    opacity: 0.75;
+}
+/* _content/Shiny.Blazor.Controls.Office/OfficePageMarginsMenu.razor.rz.scp.css */
+/*
+    The page margins gallery.
+
+    The shell classes at the top are deliberately the same names as in OfficeHighlightButton.razor.css
+    and OfficeInsertMenu.razor.css, and deliberately duplicated - see the note there.
+*/
+.shiny-office-picker[b-pgpsiih34x] {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+
+    /* The toolbar row is a flex container, and a flex item shrinks by default - so without this the
+       button squashes below its own width as soon as the bar runs out of room, instead of the bar
+       scrolling. */
+    flex: 0 0 auto;
+}
+
+.shiny-office-backdrop[b-pgpsiih34x] {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+}
+
+.shiny-office-panel[b-pgpsiih34x] {
+    /* Load-bearing, not cosmetic: the panel carries `popover` so a clipping host can raise it into the
+       top layer, and the UA stylesheet gives every [popover] `display: none` until it is shown. Without
+       an explicit display here the panel is invisible anywhere it is NOT inside such a host. */
+    display: block;
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    z-index: 41;
+    padding: 6px;
+    border-radius: 8px;
+    background: var(--shiny-color-surface, #F6FAFE);
+    border: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+}
+
+.margin-list[b-pgpsiih34x] {
+    display: flex;
+    flex-direction: column;
+    min-width: 200px;
+}
+
+.margin-item[b-pgpsiih34x] {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    padding: 6px 10px;
+    cursor: pointer;
+    text-align: left;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+}
+
+.margin-item:hover[b-pgpsiih34x] {
+    border-color: var(--shiny-color-outline-variant, #BBC7DF);
+    background: var(--shiny-color-surface-variant, #E8EEF6);
+}
+
+.margin-item.on[b-pgpsiih34x] {
+    border-color: var(--shiny-color-primary, #0055D9);
+    background: color-mix(in srgb, var(--shiny-color-primary, #0055D9) 12%, transparent);
+}
+
+.margin-name[b-pgpsiih34x] {
+    font-size: 13px;
+}
+
+.margin-detail[b-pgpsiih34x] {
+    font-size: 11px;
+    opacity: 0.7;
+}
+/* _content/Shiny.Blazor.Controls.Office/OfficeWatermarkButton.razor.rz.scp.css */
+/*
+    The watermark button's own stylesheet, and the reason it needs one.
+
+    The label below carries .shiny-office-btn-file, and that class was only ever declared in
+    OfficeInsertMenu.razor.css. Blazor scopes a stylesheet to the markup written in its own file, so
+    that rule compiles to .shiny-office-btn-file[insert-menu-scope] and cannot reach a label this
+    component rendered - which left the <InputFile> inside it with no styling at all and drew a native
+    "Choose File / No file chosen" control in the middle of the ribbon. It looked like a button that had
+    been dropped into the wrong group; it was a button with no CSS.
+
+    The surrounding .shiny-office-btn look still comes from the editor views, which reach it with
+    ::deep. Only the part that makes the file input invisible has to live here.
+*/
+
+/*
+    The file input is the button.
+
+    Kept in the layout and made invisible rather than display:none - a hidden input cannot be reached by
+    the keyboard, so the label would be focusable and pressing it would do nothing.
+*/
+.shiny-office-btn-file[b-7d2xf0ri4j] {
+    position: relative;
+    overflow: hidden;
+    cursor: pointer;
+}
+
+.shiny-office-btn-file[b-7d2xf0ri4j]  input[type="file"] {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+    font-size: 0;
+}
+/* _content/Shiny.Blazor.Controls.Office/SheetDialogHost.razor.rz.scp.css */
+.sheet-dialog__backdrop[b-lndv3329id] {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.32);
+}
+
+.sheet-dialog[b-lndv3329id] {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100vh - 32px);
+    border: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    border-radius: 8px;
+    background: var(--shiny-color-surface-container-high, #E2E6EA);
+    color: var(--shiny-color-on-surface, #161C23);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.28);
+    font-size: 13px;
+    outline: none;
+}
+
+.sheet-dialog__title[b-lndv3329id] {
+    padding: 14px 18px 8px;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.sheet-dialog__tabs[b-lndv3329id] {
+    display: flex;
+    gap: 2px;
+    padding: 0 12px;
+    border-bottom: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    overflow-x: auto;
+}
+
+.sheet-dialog__tab[b-lndv3329id] {
+    padding: 6px 12px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+.sheet-dialog__tab.is-active[b-lndv3329id] {
+    border-bottom-color: var(--shiny-spreadsheet-selection, #217a3c);
+    font-weight: 600;
+}
+
+.sheet-dialog__body[b-lndv3329id] {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 18px;
+    overflow-y: auto;
+    min-height: 0;
+}
+
+.sheet-dialog__field[b-lndv3329id] {
+    display: grid;
+    grid-template-columns: minmax(90px, 38%) 1fr;
+    align-items: center;
+    gap: 8px;
+}
+
+.sheet-dialog__field.is-stacked[b-lndv3329id] {
+    grid-template-columns: 1fr;
+    align-items: stretch;
+    gap: 4px;
+}
+
+.sheet-dialog__caption[b-lndv3329id] {
+    color: var(--shiny-color-on-surface-variant, #3B475B);
+}
+
+.sheet-dialog__label[b-lndv3329id] {
+    white-space: pre-line;
+    color: var(--shiny-color-on-surface-variant, #3B475B);
+}
+
+.sheet-dialog__input[b-lndv3329id] {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    height: 28px;
+    padding: 0 8px;
+    border: 1px solid var(--shiny-color-outline, #6C788D);
+    border-radius: 4px;
+    background: var(--shiny-color-surface, #F6FAFE);
+    color: inherit;
+    font: inherit;
+}
+
+.sheet-dialog__input.is-multiline[b-lndv3329id] {
+    height: auto;
+    padding: 6px 8px;
+    resize: vertical;
+}
+
+.sheet-dialog__input:focus[b-lndv3329id] {
+    outline: none;
+    border-color: var(--shiny-spreadsheet-selection, #217a3c);
+}
+
+.sheet-dialog__check[b-lndv3329id] {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+}
+
+.sheet-dialog__checklist[b-lndv3329id] {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-height: 200px;
+    padding: 6px 8px;
+    border: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    border-radius: 4px;
+    overflow-y: auto;
+}
+
+.sheet-dialog__list[b-lndv3329id] {
+    max-height: 220px;
+    border: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    border-radius: 4px;
+    overflow-y: auto;
+}
+
+.sheet-dialog__row[b-lndv3329id] {
+    padding: 4px 8px;
+    cursor: pointer;
+}
+
+.sheet-dialog__row.is-active[b-lndv3329id] {
+    background: var(--shiny-color-secondary-container, #D0D6DC);
+    color: var(--shiny-color-on-secondary-container, #3E4652);
+}
+
+.sheet-dialog__row-title[b-lndv3329id] {
+    font-weight: 600;
+}
+
+.sheet-dialog__row-detail[b-lndv3329id] {
+    font-size: 11px;
+    opacity: 0.8;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sheet-dialog__swatches[b-lndv3329id] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.sheet-dialog__swatch[b-lndv3329id] {
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    border-radius: 3px;
+    cursor: pointer;
+}
+
+.sheet-dialog__none[b-lndv3329id] {
+    height: 22px;
+    padding: 0 8px;
+    border: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    border-radius: 3px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 11px;
+    cursor: pointer;
+}
+
+.sheet-dialog__swatch.is-active[b-lndv3329id],
+.sheet-dialog__none.is-active[b-lndv3329id] {
+    outline: 2px solid var(--shiny-spreadsheet-selection, #217a3c);
+    outline-offset: 1px;
+}
+
+.sheet-dialog__error[b-lndv3329id] {
+    margin: 0 18px;
+    padding: 6px 8px;
+    border-radius: 4px;
+    background: var(--shiny-color-error-container, #F2CDCB);
+    color: var(--shiny-color-on-error-container, #832323);
+}
+
+.sheet-dialog__buttons[b-lndv3329id] {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 12px 18px 16px;
+}
+
+.sheet-dialog__button[b-lndv3329id] {
+    min-width: 72px;
+    height: 30px;
+    padding: 0 12px;
+    border: 1px solid var(--shiny-color-outline, #6C788D);
+    border-radius: 4px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+.sheet-dialog__button.is-primary[b-lndv3329id] {
+    border-color: #107C41;
+    background: #107C41;
+    color: #FFFFFF;
+}
+
+.sheet-dialog__button:hover[b-lndv3329id] {
+    filter: brightness(0.95);
+}
+/* _content/Shiny.Blazor.Controls.Office/SheetMenu.razor.rz.scp.css */
+.sheet-menu__backdrop[b-d5ho8vhnez] {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+}
+
+.sheet-menu[b-d5ho8vhnez] {
+    position: absolute;
+    z-index: 31;
+    box-sizing: border-box;
+    width: 240px;
+    padding: 4px 0;
+    border: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    border-radius: 6px;
+    background: var(--shiny-color-surface-container-high, #E2E6EA);
+    color: var(--shiny-color-on-surface, #161C23);
+    box-shadow: 0 6px 22px rgba(0, 0, 0, 0.22);
+    font-size: 12.5px;
+    user-select: none;
+}
+
+.sheet-menu__item[b-d5ho8vhnez] {
+    position: relative;
+    display: flex;
+    align-items: center;
+    height: 26px;
+    padding: 0 10px 0 4px;
+    cursor: pointer;
+}
+
+.sheet-menu__item:hover:not(.is-disabled)[b-d5ho8vhnez] {
+    background: var(--shiny-color-secondary-container, #D0D6DC);
+    color: var(--shiny-color-on-secondary-container, #3E4652);
+}
+
+.sheet-menu__item.is-disabled[b-d5ho8vhnez] {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.sheet-menu__check[b-d5ho8vhnez] {
+    flex: 0 0 22px;
+    text-align: center;
+}
+
+.sheet-menu__text[b-d5ho8vhnez] {
+    flex: 1 1 auto;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sheet-menu__shortcut[b-d5ho8vhnez] {
+    flex: 0 0 auto;
+    margin-left: 12px;
+    opacity: 0.65;
+    font-size: 11px;
+}
+
+.sheet-menu__arrow[b-d5ho8vhnez] {
+    flex: 0 0 14px;
+    width: 14px;
+    height: 14px;
+}
+
+.sheet-menu__separator[b-d5ho8vhnez] {
+    height: 1px;
+    margin: 4px 8px;
+    background: var(--shiny-color-outline-variant, #BBC7DF);
+}
+
+.sheet-menu__sub[b-d5ho8vhnez] {
+    display: none;
+    top: -5px;
+    left: calc(100% - 2px);
+}
+
+.sheet-menu.flip .sheet-menu__sub[b-d5ho8vhnez] {
+    left: auto;
+    right: calc(100% - 2px);
+}
+
+.sheet-menu__item.has-children:hover > .sheet-menu__sub[b-d5ho8vhnez] {
+    display: block;
+}
+/* _content/Shiny.Blazor.Controls.Office/SheetTabStrip.razor.rz.scp.css */
+/* The strip itself does not clip: the actions menu opens upward out of it, and an overflow of any
+   kind here would cut the menu off entirely. Scrolling is the inner row's job instead. */
+.shiny-sheet-tabs[b-oknko7gefm] {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: stretch;
+    padding: 3px 6px;
+    border-top: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    background: var(--shiny-color-surface-variant, #E8EEF6);
+
+    /* The tabs are chrome, not content: a stray drag should not start a text selection across them. */
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+/* Scrolls sideways rather than wrapping: a workbook with twenty sheets would otherwise take rows off
+   the height of the grid, and the grid is the thing being looked at. Shrinks before the buttons and
+   the error text do, which is what keeps both reachable however many sheets there are. */
+.sheet-tab-scroll[b-oknko7gefm] {
+    display: flex;
+    flex: 0 1 auto;
+    align-items: stretch;
+    gap: 2px;
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: thin;
+}
+
+/* Outside the scroller, so it stays put - and so it can be the menu's containing block. */
+.sheet-tab-actions[b-oknko7gefm] {
+    position: relative;
+    display: flex;
+    flex: 0 0 auto;
+    align-items: stretch;
+    gap: 2px;
+    padding-left: 4px;
+}
+
+.sheet-tab[b-oknko7gefm],
+.sheet-action[b-oknko7gefm],
+.sheet-rename[b-oknko7gefm] {
+    flex: 0 0 auto;
+    height: 26px;
+    padding: 0 12px;
+    border: 1px solid transparent;
+    border-radius: 4px 4px 0 0;
+    background: transparent;
+    color: var(--shiny-color-on-surface-variant, #3B475B);
+    font: inherit;
+    font-size: 12px;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.sheet-tab:hover[b-oknko7gefm] { background: color-mix(in srgb, currentColor 10%, transparent); }
+
+/* The current tab reads as continuous with the grid above it, which is what the flat bottom edge and
+   the matching background are doing - not decoration. */
+.sheet-tab-on[b-oknko7gefm] {
+    background: var(--shiny-color-surface, #F6FAFE);
+    border-color: var(--shiny-color-outline-variant, #BBC7DF);
+    border-bottom-color: var(--shiny-color-surface, #F6FAFE);
+    color: var(--shiny-color-on-surface, #161C23);
+    font-weight: 600;
+}
+
+.sheet-action[b-oknko7gefm] {
+    min-width: 26px;
+    padding: 0 8px;
+    border-radius: 4px;
+    font-size: 14px;
+}
+
+.sheet-action:hover[b-oknko7gefm] { background: color-mix(in srgb, currentColor 10%, transparent); }
+
+.sheet-rename[b-oknko7gefm] {
+    min-width: 60px;
+    border-radius: 4px 4px 0 0;
+    border-color: var(--shiny-spreadsheet-selection, #217a3c);
+    background: var(--shiny-color-surface, #F6FAFE);
+    color: var(--shiny-color-on-surface, #161C23);
+    cursor: text;
+    outline: none;
+}
+
+.sheet-error[b-oknko7gefm] {
+    align-self: center;
+    margin-left: 8px;
+    color: var(--shiny-color-error, #C20014);
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+/* Covers the page so the next click anywhere dismisses the menu, and only then reaches whatever it
+   landed on - which is what every other menu on the platform does. */
+.sheet-menu-backdrop[b-oknko7gefm] {
+    position: fixed;
+    inset: 0;
+    z-index: 9;
+}
+
+.sheet-menu[b-oknko7gefm] {
+    position: absolute;
+
+    /* Anchored to the buttons that open it, and upward: the strip is already at the bottom of the
+       grid, so downward is off-screen. */
+    right: 0;
+    bottom: calc(100% + 4px);
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    min-width: 180px;
+    padding: 4px;
+    border: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    border-radius: 6px;
+    background: var(--shiny-color-surface, #F6FAFE);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+
+.sheet-menu button[b-oknko7gefm] {
+    padding: 6px 10px;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--shiny-color-on-surface, #161C23);
+    font: inherit;
+    font-size: 13px;
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.sheet-menu button:hover:not(:disabled)[b-oknko7gefm] { background: color-mix(in srgb, currentColor 10%, transparent); }
+.sheet-menu button:disabled[b-oknko7gefm] { opacity: 0.35; cursor: default; }
+
+.sheet-menu-danger[b-oknko7gefm] { color: var(--shiny-color-error, #C20014); }
+
+.sheet-menu-heading[b-oknko7gefm] {
+    padding: 4px 10px;
+    color: var(--shiny-color-on-surface-variant, #3B475B);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.sheet-menu-rule[b-oknko7gefm] {
+    height: 1px;
+    margin: 4px 2px;
+    background: var(--shiny-color-outline-variant, #BBC7DF);
+}
+/* _content/Shiny.Blazor.Controls.Office/Shell/OfficeBackstage.razor.rz.scp.css */
+.office-backstage[b-2ri48uhki6] {
+    display: flex;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    background: var(--shiny-color-surface, #F6FAFE);
+    color: var(--shiny-color-on-surface, #161C23);
+    font-size: 14px;
+}
+
+/* -- rail -------------------------------------------------------------------------------------- */
+
+.office-backstage__rail[b-2ri48uhki6] {
+    display: flex;
+    flex: 0 0 200px;
+    flex-direction: column;
+    padding: 8px 0;
+    overflow-y: auto;
+    background: var(--office-accent, #185ABD);
+    color: var(--office-accent-ink, #FFFFFF);
+}
+
+.office-backstage__back[b-2ri48uhki6] {
+    display: inline-flex;
+    align-self: flex-start;
+    margin: 4px 12px 12px;
+    padding: 4px;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+}
+
+.office-backstage__entry[b-2ri48uhki6] {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 20px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+.office-backstage__back:hover[b-2ri48uhki6],
+.office-backstage__entry:hover[b-2ri48uhki6] { background: color-mix(in srgb, currentColor 14%, transparent); }
+
+.office-backstage__entry.is-selected[b-2ri48uhki6] { background: var(--office-accent-dark, #134A9B); font-weight: 600; }
+
+.office-backstage__rail-spacer[b-2ri48uhki6] { flex: 1 1 auto; }
+
+/* -- page -------------------------------------------------------------------------------------- */
+
+.office-backstage__page[b-2ri48uhki6] {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 28px 40px;
+    overflow: auto;
+}
+
+.office-backstage__greeting[b-2ri48uhki6] { margin: 0; color: var(--shiny-color-on-surface-variant, #3B475B); }
+
+.office-backstage__headline[b-2ri48uhki6],
+.office-backstage__title[b-2ri48uhki6] { margin: 4px 0 20px; font-size: 28px; font-weight: 400; }
+
+.office-backstage__subtitle[b-2ri48uhki6] { margin: 24px 0 10px; font-size: 16px; font-weight: 600; }
+
+.office-backstage__muted[b-2ri48uhki6] { margin: 0; color: var(--shiny-color-on-surface-variant, #3B475B); font-size: 12px; }
+
+.office-backstage__tiles[b-2ri48uhki6] { display: flex; gap: 16px; overflow-x: auto; padding-bottom: 4px; }
+
+.office-backstage__tiles.is-wrapped[b-2ri48uhki6] { flex-wrap: wrap; overflow: visible; }
+
+.office-backstage__tile[b-2ri48uhki6] {
+    display: flex;
+    flex: 0 0 auto;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    width: 132px;
+    padding: 4px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.office-backstage__tile:hover .office-backstage__thumb[b-2ri48uhki6] { border-color: var(--office-accent, #185ABD); }
+
+.office-backstage__thumb[b-2ri48uhki6] {
+    position: relative;
+    display: block;
+    width: 120px;
+    height: 155px;
+    overflow: hidden;
+    border: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    background: var(--shiny-color-surface-container-lowest, #FFFFFF);
+}
+
+.office-backstage__thumb.is-excel[b-2ri48uhki6] { height: 92px; }
+
+.office-backstage__thumb.is-powerpoint[b-2ri48uhki6],
+.office-backstage__thumb.is-onenote[b-2ri48uhki6] { height: 68px; }
+
+.office-backstage__thumb img[b-2ri48uhki6] { width: 100%; height: 100%; object-fit: cover; }
+
+/* A page with a few rules on it, for a template with no picture. */
+.office-backstage__thumb-lines[b-2ri48uhki6] {
+    position: absolute;
+    inset: 18% 14%;
+    background: repeating-linear-gradient(
+        to bottom,
+        var(--shiny-color-outline-variant, #BBC7DF) 0 2px,
+        transparent 2px 12px);
+}
+
+.office-backstage__thumb.is-excel .office-backstage__thumb-lines[b-2ri48uhki6] {
+    inset: 0;
+    background:
+        repeating-linear-gradient(to right, var(--shiny-color-outline-variant, #BBC7DF) 0 1px, transparent 1px 24px),
+        repeating-linear-gradient(to bottom, var(--shiny-color-outline-variant, #BBC7DF) 0 1px, transparent 1px 12px);
+}
+
+.office-backstage__tile-name[b-2ri48uhki6] { max-width: 120px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.office-backstage__more[b-2ri48uhki6] {
+    margin-top: 8px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--office-accent, #185ABD);
+    font: inherit;
+    cursor: pointer;
+}
+
+.office-backstage__recent-list[b-2ri48uhki6] { display: flex; flex-direction: column; }
+
+.office-backstage__recent-row[b-2ri48uhki6] {
+    display: grid;
+    grid-template-columns: 28px 1fr auto;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 10px;
+    border: 0;
+    border-bottom: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+.office-backstage__recent-row:hover[b-2ri48uhki6],
+.office-backstage__card:hover[b-2ri48uhki6] { background: var(--shiny-color-surface-container-highest, #D7DCE1); }
+
+.office-backstage__file-icon[b-2ri48uhki6] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 4px;
+    background: var(--office-accent, #185ABD);
+    color: var(--office-accent-ink, #FFFFFF);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.office-backstage__file-icon.is-word[b-2ri48uhki6] { background: #185ABD; }
+
+.office-backstage__file-icon.is-excel[b-2ri48uhki6] { background: #107C41; }
+
+.office-backstage__file-icon.is-powerpoint[b-2ri48uhki6] { background: #C43E1C; }
+
+.office-backstage__file-icon.is-onenote[b-2ri48uhki6] { background: #7A338C; }
+
+.office-backstage__recent-text[b-2ri48uhki6] { display: flex; flex-direction: column; min-width: 0; }
+
+.office-backstage__recent-name[b-2ri48uhki6] { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.office-backstage__recent-when[b-2ri48uhki6] { color: var(--shiny-color-on-surface-variant, #3B475B); font-size: 12px; white-space: nowrap; }
+
+/* -- cards: Open, Info, Save As, Export -------------------------------------------------------- */
+
+.office-backstage__card[b-2ri48uhki6] {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    width: 100%;
+    max-width: 560px;
+    margin-bottom: 8px;
+    padding: 14px 16px;
+    border: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+.office-backstage__card-text[b-2ri48uhki6] { display: flex; flex-direction: column; gap: 2px; }
+
+.office-backstage__card-text small[b-2ri48uhki6] { color: var(--shiny-color-on-surface-variant, #3B475B); font-size: 12px; font-weight: 400; }
+
+.office-backstage__info[b-2ri48uhki6] { display: flex; gap: 40px; flex-wrap: wrap; }
+
+.office-backstage__info-main[b-2ri48uhki6] { flex: 1 1 360px; min-width: 0; }
+
+.office-backstage__docname[b-2ri48uhki6] { margin: 0 0 4px; font-size: 18px; font-weight: 600; }
+
+.office-backstage__info-main .office-backstage__muted[b-2ri48uhki6] { margin-bottom: 16px; }
+
+.office-backstage__properties[b-2ri48uhki6] { flex: 0 1 300px; }
+
+.office-backstage__properties h3[b-2ri48uhki6] { margin: 0 0 10px; font-size: 14px; font-weight: 600; }
+
+.office-backstage__properties dl[b-2ri48uhki6] { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 0; font-size: 13px; }
+
+.office-backstage__properties dt[b-2ri48uhki6] { color: var(--shiny-color-on-surface-variant, #3B475B); }
+
+.office-backstage__properties dd[b-2ri48uhki6] { margin: 0; word-break: break-word; }
+
+/* -- print ------------------------------------------------------------------------------------- */
+
+.office-backstage__print[b-2ri48uhki6] { display: flex; gap: 32px; min-height: 0; }
+
+.office-backstage__print-settings[b-2ri48uhki6] { display: flex; flex: 0 0 240px; flex-direction: column; gap: 12px; }
+
+.office-backstage__print-button[b-2ri48uhki6] {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    width: 96px;
+    padding: 12px;
+    border: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    border-radius: 6px;
+    background: var(--shiny-color-surface, #F6FAFE);
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+.office-backstage__print-button:hover[b-2ri48uhki6] { border-color: var(--office-accent, #185ABD); }
+
+.office-backstage__preview[b-2ri48uhki6] {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    min-height: 360px;
+    padding: 16px;
+    background: var(--shiny-color-surface-container, #E8EEF6);
+    overflow: auto;
+}
+
+/* -- options ----------------------------------------------------------------------------------- */
+
+.office-backstage__options[b-2ri48uhki6] { display: flex; flex-direction: column; gap: 14px; max-width: 420px; }
+
+.office-backstage__options .office-backstage__subtitle[b-2ri48uhki6] { margin-top: 0; }
+
+.office-backstage__field[b-2ri48uhki6] { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; border: 0; }
+
+.office-backstage__field legend[b-2ri48uhki6] { margin-bottom: 4px; }
+
+.office-backstage__field input:not([type])[b-2ri48uhki6] {
+    padding: 6px 8px;
+    border: 1px solid var(--shiny-color-outline, #6C788D);
+    border-radius: 4px;
+    background: var(--shiny-color-surface, #F6FAFE);
+    color: inherit;
+    font: inherit;
+}
+
+.office-backstage__radio[b-2ri48uhki6] { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+
+.office-backstage input[b-2ri48uhki6] { accent-color: var(--office-accent, #185ABD); }
+
+
+@media (max-width: 599px) {
+    .office-backstage[b-2ri48uhki6] { flex-direction: column; }
+
+    .office-backstage__rail[b-2ri48uhki6] { flex: 0 0 auto; flex-direction: row; overflow-x: auto; padding: 0; }
+
+    .office-backstage__back[b-2ri48uhki6] { margin: 4px; }
+
+    .office-backstage__entry[b-2ri48uhki6] { padding: 10px 12px; white-space: nowrap; }
+
+    .office-backstage__rail-spacer[b-2ri48uhki6] { display: none; }
+
+    .office-backstage__page[b-2ri48uhki6] { padding: 16px; }
+}
+/* _content/Shiny.Blazor.Controls.Office/Shell/OfficeNavigationPane.razor.rz.scp.css */
+.office-nav[b-nd99b2m2zk] {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    background: var(--shiny-color-surface-container-low, #EFF4FB);
+    color: var(--shiny-color-on-surface, #161C23);
+    font-size: 13px;
+}
+
+.office-nav__header[b-nd99b2m2zk] { display: flex; align-items: center; padding: 10px 10px 6px 14px; }
+
+.office-nav__title[b-nd99b2m2zk] { flex: 1 1 auto; font-size: 15px; font-weight: 600; }
+
+.office-nav__icon[b-nd99b2m2zk] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+}
+
+.office-nav__icon:hover[b-nd99b2m2zk],
+.office-nav__row:hover[b-nd99b2m2zk],
+.office-nav__result:hover[b-nd99b2m2zk],
+.office-nav__twisty:hover[b-nd99b2m2zk] { background: var(--shiny-color-surface-container-highest, #D7DCE1); }
+
+.office-nav__search[b-nd99b2m2zk] {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 14px 8px;
+    padding: 0 8px;
+    height: 30px;
+    border: 1px solid var(--shiny-color-outline, #6C788D);
+    border-radius: 4px;
+    background: var(--shiny-color-surface, #F6FAFE);
+    color: var(--shiny-color-on-surface-variant, #3B475B);
+}
+
+.office-nav__search:focus-within[b-nd99b2m2zk] { border-color: var(--office-accent, #185ABD); }
+
+.office-nav__search input[b-nd99b2m2zk] {
+    flex: 1 1 auto;
+    min-width: 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: var(--shiny-color-on-surface, #161C23);
+    font: inherit;
+}
+
+.office-nav__tabs[b-nd99b2m2zk] { display: flex; gap: 12px; margin: 0 14px; border-bottom: 1px solid var(--shiny-color-outline-variant, #BBC7DF); }
+
+.office-nav__tab[b-nd99b2m2zk] {
+    padding: 6px 0;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: var(--shiny-color-on-surface-variant, #3B475B);
+    font: inherit;
+    cursor: pointer;
+}
+
+.office-nav__tab.is-on[b-nd99b2m2zk] { border-bottom-color: var(--office-accent, #185ABD); color: var(--shiny-color-on-surface, #161C23); font-weight: 600; }
+
+.office-nav__body[b-nd99b2m2zk] { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 8px 6px; }
+
+.office-nav__empty[b-nd99b2m2zk],
+.office-nav__count[b-nd99b2m2zk] { margin: 6px 8px; color: var(--shiny-color-on-surface-variant, #3B475B); font-size: 12px; line-height: 1.4; }
+
+.office-nav__row[b-nd99b2m2zk] { display: flex; align-items: center; gap: 2px; border-radius: 3px; }
+
+.office-nav__row.is-current[b-nd99b2m2zk] {
+    background: var(--shiny-color-secondary-container, #D0D6DC);
+    box-shadow: inset 3px 0 0 var(--office-accent, #185ABD);
+}
+
+.office-nav__twisty[b-nd99b2m2zk] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 18px;
+    width: 18px;
+    height: 22px;
+    padding: 0;
+    border: 0;
+    border-radius: 3px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+}
+
+.office-nav__twisty-space[b-nd99b2m2zk] { flex: 0 0 18px; }
+
+.office-nav__heading[b-nd99b2m2zk] {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 4px 4px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.office-nav__result[b-nd99b2m2zk] {
+    display: block;
+    width: 100%;
+    padding: 8px;
+    border: 0;
+    border-bottom: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+.office-nav__page[b-nd99b2m2zk] { display: block; margin-top: 2px; color: var(--shiny-color-on-surface-variant, #3B475B); }
+/* _content/Shiny.Blazor.Controls.Office/Shell/OfficeRibbonActions.razor.rz.scp.css */
+.office-ribbon-actions[b-z2epykc8rj] {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+}
+
+.office-ribbon-actions__btn[b-z2epykc8rj],
+.office-ribbon-actions__share[b-z2epykc8rj] {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    padding: 0 10px;
+    border: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    border-radius: 4px;
+    background: var(--shiny-color-surface, #F6FAFE);
+    color: var(--shiny-color-on-surface, #161C23);
+    font: inherit;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.office-ribbon-actions__btn:hover[b-z2epykc8rj] { background: var(--shiny-color-surface-container-highest, #D7DCE1); }
+
+.office-ribbon-actions__btn.is-on[b-z2epykc8rj] {
+    border-color: var(--office-accent, #185ABD);
+    background: var(--shiny-color-secondary-container, #D0D6DC);
+}
+
+.office-ribbon-actions__share[b-z2epykc8rj] {
+    border-color: var(--office-accent, #185ABD);
+    background: var(--office-accent, #185ABD);
+    color: var(--office-accent-ink, #FFFFFF);
+}
+
+.office-ribbon-actions__share:hover[b-z2epykc8rj] { background: var(--office-accent-dark, #134A9B); }
+
+.office-ribbon-actions__mode[b-z2epykc8rj] { position: relative; display: inline-flex; }
+
+.office-ribbon-actions__backdrop[b-z2epykc8rj] { position: fixed; inset: 0; z-index: 70; }
+
+.office-ribbon-actions__menu[b-z2epykc8rj] {
+    position: absolute;
+    top: calc(100% + 4px);
+    right: 0;
+    z-index: 71;
+    display: flex;
+    flex-direction: column;
+    min-width: 250px;
+    padding: 4px;
+    border: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    border-radius: 8px;
+    background: var(--shiny-color-surface-container-high, #E2E6EA);
+    color: var(--shiny-color-on-surface, #161C23);
+    box-shadow: var(--shiny-elevation-3, 0 8px 24px rgba(0, 0, 0, 0.2));
+}
+
+.office-ribbon-actions__mode-item[b-z2epykc8rj] {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+.office-ribbon-actions__mode-item:hover[b-z2epykc8rj] { background: var(--shiny-color-surface-container-highest, #D7DCE1); }
+
+.office-ribbon-actions__mode-item.is-on[b-z2epykc8rj] { background: var(--shiny-color-secondary-container, #D0D6DC); }
+
+.office-ribbon-actions__mode-text[b-z2epykc8rj] { display: flex; flex-direction: column; }
+
+.office-ribbon-actions__mode-text small[b-z2epykc8rj] { color: var(--shiny-color-on-surface-variant, #3B475B); font-size: 11px; }
+/* _content/Shiny.Blazor.Controls.Office/Shell/OfficeRuler.razor.rz.scp.css */
+.office-ruler[b-ck4ir8u8pp] {
+    position: relative;
+    flex: 0 0 auto;
+    overflow: hidden;
+    background: var(--shiny-color-surface-container, #E8EEF6);
+    color: var(--shiny-color-on-surface-variant, #3B475B);
+    font-size: 10px;
+    touch-action: none;
+    user-select: none;
+}
+
+.office-ruler.is-horizontal[b-ck4ir8u8pp] { width: 100%; border-bottom: 1px solid var(--shiny-color-outline-variant, #BBC7DF); }
+
+.office-ruler.is-vertical[b-ck4ir8u8pp] { height: 100%; border-right: 1px solid var(--shiny-color-outline-variant, #BBC7DF); }
+
+.office-ruler__svg[b-ck4ir8u8pp] { display: block; width: 100%; height: 100%; overflow: visible; }
+
+.office-ruler__margin[b-ck4ir8u8pp] { fill: var(--shiny-color-surface-container-highest, #D7DCE1); }
+
+.office-ruler__text[b-ck4ir8u8pp] { fill: var(--shiny-color-surface, #F6FAFE); }
+
+.office-ruler__tick[b-ck4ir8u8pp] { stroke: currentColor; stroke-width: 1; shape-rendering: crispEdges; }
+
+.office-ruler__label[b-ck4ir8u8pp] { fill: currentColor; font-size: 9px; font-family: inherit; }
+
+.office-ruler__marker[b-ck4ir8u8pp] {
+    fill: var(--shiny-color-surface, #F6FAFE);
+    stroke: currentColor;
+    stroke-width: 1;
+    cursor: ew-resize;
+}
+
+.office-ruler.is-dragging[b-ck4ir8u8pp] { cursor: ew-resize; }
+
+.office-ruler__tab[b-ck4ir8u8pp] { fill: none; stroke: var(--shiny-color-on-surface, #161C23); stroke-width: 1.5; }
+
+.office-ruler__selector[b-ck4ir8u8pp] {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    border-radius: 2px;
+    background: var(--shiny-color-surface, #F6FAFE);
+    cursor: pointer;
+}
+
+.office-ruler__selector[b-ck4ir8u8pp]  svg { width: 12px; height: 12px; fill: none; stroke: var(--shiny-color-on-surface, #161C23); stroke-width: 1.5; }
+/* _content/Shiny.Blazor.Controls.Office/Shell/OfficeShell.razor.rz.scp.css */
+/*
+    The shell is a column: title bar, ribbon, the main row (left pane / rulers + editor / right pane),
+    status bar. The backstage sits over all of it, positioned against the root.
+
+    Slots are other components, so their content is reached with ::deep; the wrappers themselves are
+    declared in this file and match directly.
+*/
+
+.office-shell[b-scd77un1m0] {
+    --office-accent: #185ABD;
+    --office-accent-ink: #FFFFFF;
+    --office-accent-dark: #134A9B;
+
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+    background: var(--shiny-color-surface-container-low, #EFF4FB);
+    color: var(--shiny-color-on-surface, #161C23);
+    font-family: var(--shiny-type-font-family, 'Segoe UI', system-ui, sans-serif);
+}
+
+.office-shell__titlebar[b-scd77un1m0],
+.office-shell__ribbon[b-scd77un1m0],
+.office-shell__ruler[b-scd77un1m0],
+.office-shell__status[b-scd77un1m0] {
+    flex: 0 0 auto;
+    min-width: 0;
+}
+
+.office-shell__main[b-scd77un1m0] {
+    display: flex;
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.office-shell__pane[b-scd77un1m0] {
+    flex: 0 0 auto;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--shiny-color-surface-container-low, #EFF4FB);
+}
+
+.office-shell__pane.is-left[b-scd77un1m0] { border-right: 1px solid var(--shiny-color-outline-variant, #BBC7DF); }
+
+.office-shell__pane.is-right[b-scd77un1m0] { border-left: 1px solid var(--shiny-color-outline-variant, #BBC7DF); }
+
+.office-shell__center[b-scd77un1m0] {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+}
+
+.office-shell__content-row[b-scd77un1m0] {
+    display: flex;
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.office-shell__vruler[b-scd77un1m0] { flex: 0 0 auto; }
+
+.office-shell__content[b-scd77un1m0] {
+    position: relative;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+/* The editor fills the content area whatever its own root is. */
+.office-shell__content[b-scd77un1m0] >  * { flex: 1 1 auto; min-height: 0; }
+
+
+/* -- compact: search collapses (in the title bar), rulers and panes step away ------------------- */
+
+.office-shell.is-compact .office-shell__ruler[b-scd77un1m0],
+.office-shell.is-compact .office-shell__vruler[b-scd77un1m0],
+.office-shell.is-compact .office-shell__pane[b-scd77un1m0] { display: none; }
+
+
+/* -- focus mode --------------------------------------------------------------------------------- */
+
+.office-shell.is-focus .office-shell__titlebar[b-scd77un1m0],
+.office-shell.is-focus .office-shell__ribbon[b-scd77un1m0],
+.office-shell.is-focus .office-shell__ruler[b-scd77un1m0],
+.office-shell.is-focus .office-shell__vruler[b-scd77un1m0],
+.office-shell.is-focus .office-shell__pane[b-scd77un1m0],
+.office-shell.is-focus .office-shell__status[b-scd77un1m0] { display: none; }
+
+.office-shell__exit-focus[b-scd77un1m0] {
+    position: absolute;
+    top: 12px;
+    right: 16px;
+    z-index: 40;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    border: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    border-radius: 999px;
+    background: var(--shiny-color-surface, #F6FAFE);
+    color: var(--shiny-color-on-surface, #161C23);
+    font: inherit;
+    font-size: 13px;
+    box-shadow: var(--shiny-elevation-2, 0 4px 12px rgba(0, 0, 0, 0.18));
+    cursor: pointer;
+    opacity: 0.85;
+}
+
+.office-shell__exit-focus:hover[b-scd77un1m0] { opacity: 1; background: var(--shiny-color-surface-container-highest, #D7DCE1); }
+
+
+/* -- backstage ---------------------------------------------------------------------------------- */
+
+.office-shell__backstage[b-scd77un1m0] { display: none; }
+
+.office-shell__backstage.is-open[b-scd77un1m0] {
+    position: absolute;
+    inset: 0;
+    z-index: 50;
+    display: flex;
+}
+
+.office-shell__backstage.is-open[b-scd77un1m0] >  * { flex: 1 1 auto; }
+/* _content/Shiny.Blazor.Controls.Office/Shell/OfficeSidePane.razor.rz.scp.css */
+.office-pane[b-qwqkwqyaha] {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    background: var(--shiny-color-surface-container-low, #EFF4FB);
+    color: var(--shiny-color-on-surface, #161C23);
+    font-size: 13px;
+}
+
+.office-pane__header[b-qwqkwqyaha] {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 10px 8px 14px;
+}
+
+.office-pane__title[b-qwqkwqyaha] { flex: 1 1 auto; font-size: 15px; font-weight: 600; }
+
+.office-pane__close[b-qwqkwqyaha] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+}
+
+.office-pane__close:hover[b-qwqkwqyaha] { background: var(--shiny-color-surface-container-highest, #D7DCE1); }
+
+.office-pane__body[b-qwqkwqyaha] { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 0 14px 14px; }
+/* _content/Shiny.Blazor.Controls.Office/Shell/OfficeStatusBar.razor.rz.scp.css */
+.office-status[b-79sd69ca2s] {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    height: 26px;
+    padding: 0 8px;
+    border-top: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    background: var(--shiny-color-surface-container, #E8EEF6);
+    color: var(--shiny-color-on-surface-variant, #3B475B);
+    font-size: 12px;
+    user-select: none;
+}
+
+/* One 22px row; a segment that doesn't fit wraps onto a second row that the clip hides, so a narrow
+   (phone) window drops whole segments from the end instead of slicing "English (United States)" in half. */
+.office-status__items[b-79sd69ca2s] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 22px 4px;
+    height: 22px;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+}
+
+.office-status__item[b-79sd69ca2s] {
+    max-width: 100%;
+    padding: 2px 6px;
+    border-radius: 3px;
+    line-height: 18px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.office-status__item.is-clickable[b-79sd69ca2s] {
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+.office-status__item.is-clickable:hover[b-79sd69ca2s],
+.office-status__btn:hover[b-79sd69ca2s],
+.office-status__percent:hover[b-79sd69ca2s] { background: var(--shiny-color-surface-container-highest, #D7DCE1); }
+
+.office-status__end[b-79sd69ca2s] { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+
+.office-status__btn[b-79sd69ca2s],
+.office-status__percent[b-79sd69ca2s] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 4px;
+    border: 0;
+    border-radius: 3px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+.office-status__btn.is-on[b-79sd69ca2s] {
+    background: var(--shiny-color-secondary-container, #D0D6DC);
+    color: var(--shiny-color-on-secondary-container, #3E4652);
+}
+
+.office-status__focus[b-79sd69ca2s] { padding: 0 6px; }
+
+.office-status__views[b-79sd69ca2s] { display: inline-flex; align-items: center; gap: 2px; }
+
+.office-status__zoom[b-79sd69ca2s] { display: inline-flex; align-items: center; gap: 2px; }
+
+.office-status__percent[b-79sd69ca2s] { min-width: 44px; }
+
+.office-status__slider[b-79sd69ca2s] { position: relative; display: inline-flex; align-items: center; width: 110px; }
+
+.office-status__slider input[b-79sd69ca2s] {
+    width: 100%;
+    height: 14px;
+    margin: 0;
+    accent-color: var(--office-accent, #185ABD);
+    cursor: pointer;
+}
+
+/* The notch at 100%: the snap point, and the one zoom people want to find without reading. */
+.office-status__tick[b-79sd69ca2s] {
+    position: absolute;
+    top: 50%;
+    width: 1px;
+    height: 10px;
+    transform: translate(-50%, -50%);
+    background: currentColor;
+    opacity: 0.6;
+    pointer-events: none;
+}
+
+/*
+    Touch: a 22px button is too small for a finger. The hit area grows to 32x28 on a coarse pointer;
+    the glyph stays 14px, so the bar keeps Office's look and only its height gives.
+*/
+@media (pointer: coarse) {
+    .office-status[b-79sd69ca2s] { height: 32px; }
+
+    .office-status__btn[b-79sd69ca2s] { min-width: 32px; height: 28px; }
+
+    .office-status__percent[b-79sd69ca2s] { height: 28px; }
+}
+/* _content/Shiny.Blazor.Controls.Office/Shell/OfficeStyleGallery.razor.rz.scp.css */
+.office-style-gallery__sample[b-8zd48bcy9j] {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: clip;
+    line-height: 1.2;
+}
+
+.office-style-gallery__name[b-8zd48bcy9j] {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 11px;
+    color: var(--shiny-color-on-surface-variant, #3B475B);
+}
+/* _content/Shiny.Blazor.Controls.Office/Shell/OfficeTitleBar.razor.rz.scp.css */
+.office-titlebar[b-ipvswfe1l3] {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(200px, 480px) minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+    height: 44px;
+    padding: 0 8px;
+    background: var(--office-accent, #185ABD);
+    color: var(--office-accent-ink, #FFFFFF);
+    font-size: 13px;
+    user-select: none;
+}
+
+.office-titlebar.is-compact[b-ipvswfe1l3] { grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px; }
+
+.office-titlebar__start[b-ipvswfe1l3],
+.office-titlebar__end[b-ipvswfe1l3] {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.office-titlebar__end[b-ipvswfe1l3] { justify-content: flex-end; }
+
+.office-titlebar__btn[b-ipvswfe1l3] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+}
+
+/* currentColor, not a fixed wash: the bar is whatever colour the accent is. */
+.office-titlebar__btn:hover:not(:disabled)[b-ipvswfe1l3],
+.office-titlebar__name:hover[b-ipvswfe1l3],
+.office-titlebar__avatar:hover[b-ipvswfe1l3] { background: color-mix(in srgb, currentColor 16%, transparent); }
+
+.office-titlebar__btn:disabled[b-ipvswfe1l3] { opacity: 0.45; cursor: default; }
+
+.office-titlebar__qat[b-ipvswfe1l3] { display: flex; align-items: center; gap: 0; }
+
+.office-titlebar__autosave[b-ipvswfe1l3] { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
+
+.office-titlebar__switch[b-ipvswfe1l3] {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    width: 44px;
+    height: 20px;
+    padding: 0 6px;
+    border: 1px solid currentColor;
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 10px;
+    cursor: pointer;
+}
+
+.office-titlebar__knob[b-ipvswfe1l3] {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: currentColor;
+    transition: left 0.15s ease;
+}
+
+.office-titlebar__switch-text[b-ipvswfe1l3] { margin-left: auto; }
+
+.office-titlebar__switch.is-on[b-ipvswfe1l3] { background: color-mix(in srgb, currentColor 22%, transparent); }
+
+.office-titlebar__switch.is-on .office-titlebar__knob[b-ipvswfe1l3] { left: 27px; }
+
+.office-titlebar__switch.is-on .office-titlebar__switch-text[b-ipvswfe1l3] { margin-left: 0; margin-right: auto; }
+
+.office-titlebar__doc[b-ipvswfe1l3] { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; }
+
+.office-titlebar__name[b-ipvswfe1l3] {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    max-width: 260px;
+    padding: 4px 6px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.office-titlebar__name-text[b-ipvswfe1l3] { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.office-titlebar__status[b-ipvswfe1l3] { font-size: 12px; opacity: 0.85; white-space: nowrap; }
+
+.office-titlebar__status.is-error[b-ipvswfe1l3] { font-weight: 600; opacity: 1; }
+
+.office-titlebar__backdrop[b-ipvswfe1l3] { position: fixed; inset: 0; z-index: 60; }
+
+.office-titlebar__docmenu[b-ipvswfe1l3] {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    z-index: 61;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 300px;
+    padding: 14px;
+    border: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    border-radius: 8px;
+    background: var(--shiny-color-surface-container-high, #E2E6EA);
+    color: var(--shiny-color-on-surface, #161C23);
+    box-shadow: var(--shiny-elevation-3, 0 8px 24px rgba(0, 0, 0, 0.2));
+}
+
+.office-titlebar__field-label[b-ipvswfe1l3] { font-size: 12px; color: var(--shiny-color-on-surface-variant, #3B475B); }
+
+.office-titlebar__rename[b-ipvswfe1l3] {
+    padding: 6px 8px;
+    border: 1px solid var(--shiny-color-outline, #6C788D);
+    border-radius: 4px;
+    background: var(--shiny-color-surface, #F6FAFE);
+    color: inherit;
+    font: inherit;
+}
+
+.office-titlebar__rename:focus[b-ipvswfe1l3] { outline: 2px solid var(--office-accent, #185ABD); outline-offset: -1px; }
+
+.office-titlebar__docmenu-actions[b-ipvswfe1l3] { display: flex; justify-content: flex-end; }
+
+.office-titlebar__primary[b-ipvswfe1l3] {
+    padding: 5px 14px;
+    border: 0;
+    border-radius: 4px;
+    background: var(--office-accent, #185ABD);
+    color: var(--office-accent-ink, #FFFFFF);
+    font: inherit;
+    cursor: pointer;
+}
+
+.office-titlebar__location[b-ipvswfe1l3] {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--shiny-color-on-surface-variant, #3B475B);
+    word-break: break-all;
+}
+
+.office-titlebar__link[b-ipvswfe1l3] {
+    align-self: flex-start;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--office-accent, #185ABD);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.office-titlebar__link:hover[b-ipvswfe1l3] { text-decoration: underline; }
+
+
+/* -- search ------------------------------------------------------------------------------------ */
+
+.office-titlebar__search[b-ipvswfe1l3] { position: relative; display: flex; justify-content: center; min-width: 0; }
+
+/* Hidden but still holding its column, so the name and the account stay where they were. */
+.office-titlebar__search.is-hidden[b-ipvswfe1l3] { visibility: hidden; }
+
+.office-titlebar__searchbox[b-ipvswfe1l3] {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    height: 30px;
+    padding: 0 10px;
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--office-accent-ink, #FFFFFF) 88%, transparent);
+    color: var(--shiny-color-on-surface-variant, #3B475B);
+}
+
+.office-titlebar__searchbox:focus-within[b-ipvswfe1l3] { background: var(--shiny-color-surface, #F6FAFE); }
+
+.office-titlebar__searchbox input[b-ipvswfe1l3] {
+    flex: 1 1 auto;
+    min-width: 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: var(--shiny-color-on-surface, #161C23);
+    font: inherit;
+}
+
+.office-titlebar.is-compact .office-titlebar__search.is-expanded[b-ipvswfe1l3] {
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    top: 7px;
+    z-index: 62;
+}
+
+.office-titlebar__results[b-ipvswfe1l3] {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    z-index: 63;
+    display: flex;
+    flex-direction: column;
+    max-height: 360px;
+    padding: 4px;
+    overflow: auto;
+    border: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    border-radius: 8px;
+    background: var(--shiny-color-surface-container-high, #E2E6EA);
+    color: var(--shiny-color-on-surface, #161C23);
+    box-shadow: var(--shiny-elevation-3, 0 8px 24px rgba(0, 0, 0, 0.2));
+}
+
+.office-titlebar.is-compact .office-titlebar__search.is-expanded .office-titlebar__results[b-ipvswfe1l3] { top: calc(100% + 4px); }
+
+.office-titlebar__result[b-ipvswfe1l3] {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-areas: "label shortcut" "category shortcut";
+    align-items: center;
+    column-gap: 12px;
+    padding: 6px 10px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+.office-titlebar__result:hover:not(:disabled)[b-ipvswfe1l3],
+.office-titlebar__result.is-active[b-ipvswfe1l3] { background: var(--shiny-color-surface-container-highest, #D7DCE1); }
+
+.office-titlebar__result:disabled[b-ipvswfe1l3] { opacity: 0.45; cursor: default; }
+
+.office-titlebar__result-label[b-ipvswfe1l3] { grid-area: label; }
+
+.office-titlebar__result-category[b-ipvswfe1l3] { grid-area: category; font-size: 11px; color: var(--shiny-color-on-surface-variant, #3B475B); }
+
+.office-titlebar__result-shortcut[b-ipvswfe1l3] { grid-area: shortcut; font-size: 11px; color: var(--shiny-color-on-surface-variant, #3B475B); }
+
+.office-titlebar__empty[b-ipvswfe1l3] { padding: 8px 10px; font-size: 12px; color: var(--shiny-color-on-surface-variant, #3B475B); }
+
+
+/* -- account ----------------------------------------------------------------------------------- */
+
+.office-titlebar__avatar[b-ipvswfe1l3] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 1px solid color-mix(in srgb, currentColor 50%, transparent);
+    border-radius: 50%;
+    background: var(--office-accent-dark, #134A9B);
+    color: inherit;
+    font: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+}
+/* _content/Shiny.Blazor.Controls.Office/Shell/OfficeZoomDialog.razor.rz.scp.css */
+.office-zoom-dialog[b-s6ih1xj1q5] {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    font-size: 14px;
+}
+
+.office-zoom-dialog__presets[b-s6ih1xj1q5] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 16px;
+}
+
+.office-zoom-dialog__preset[b-s6ih1xj1q5] { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+
+.office-zoom-dialog__preset.is-disabled[b-s6ih1xj1q5] { opacity: 0.45; cursor: default; }
+
+.office-zoom-dialog__custom[b-s6ih1xj1q5] { display: flex; align-items: center; gap: 8px; }
+
+.office-zoom-dialog__custom input[b-s6ih1xj1q5] {
+    width: 80px;
+    padding: 4px 8px;
+    border: 1px solid var(--shiny-color-outline, #6C788D);
+    border-radius: 4px;
+    background: var(--shiny-color-surface, #F6FAFE);
+    color: var(--shiny-color-on-surface, #161C23);
+    font: inherit;
+}
+
+.office-zoom-dialog__preview[b-s6ih1xj1q5] { color: var(--shiny-color-on-surface-variant, #3B475B); font-size: 13px; }
+/* _content/Shiny.Blazor.Controls.Office/SlideEditor.razor.rz.scp.css */
+.shiny-slide-editor[b-rfyrr9w5r6] {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    outline: none;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+    cursor: default;
+}
+
+/* SKCanvasView renders the <canvas> itself, so this has to cross a component boundary. */
+.shiny-slide-editor[b-rfyrr9w5r6]  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+/*
+    The real text input, parked at the caret. Transparent and 1px wide rather than hidden or
+    offscreen: display:none and visibility:hidden cannot be focused, and an offscreen element makes
+    the browser scroll the page to it and puts the IME candidate window in the wrong place.
+*/
+.shiny-slide-editor-input[b-rfyrr9w5r6] {
+    position: absolute;
+    width: 1px;
+    padding: 0;
+    border: 0;
+    outline: none;
+    color: transparent;
+    background: transparent;
+    caret-color: transparent;
+    overflow: hidden;
+    white-space: pre;
+    z-index: 2;
+}
+
+/*
+    Shown while a file is dragged over the editor.
+
+    An inset outline rather than a border: a border changes the element's box and shifts the canvas
+    underneath by a pixel as the highlight appears and disappears, which reads as the page twitching
+    every time the pointer crosses the edge.
+*/
+.shiny-office-drop-target[b-rfyrr9w5r6]::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 4;
+    border-radius: 4px;
+    outline: 2px dashed var(--shiny-color-primary, #0055D9);
+    outline-offset: -6px;
+    background: color-mix(in srgb, var(--shiny-color-primary, #0055D9) 8%, transparent);
+}
+/* _content/Shiny.Blazor.Controls.Office/SlideEditorView.razor.rz.scp.css */
+/*
+    These bars host 30px pickers beside 24px icon buttons. The row height is set here, on the wrapper,
+    so every group in the ribbon is in step - left to each group, the picker would grow only its own
+    rows and the groups would stop lining up with one another. It goes on the ribbon element rather
+    than this wrapper because the ribbon sets the same property on itself, which would win over an
+    inherited value.
+*/
+.slide-toolbar[b-duqiu3yexe]  .shiny-ribbon {
+    --shiny-ribbon-row-h: 32px;
+}
+
+/*
+    The ribbon is a flex item in the bar, so left alone it shrinks to its content and the strip's
+    surface stops where the last group does - the rest of the row falls through to whatever is behind
+    the editor, which reads as a bar that is missing its right-hand half.
+*/
+.slide-toolbar[b-duqiu3yexe]  .shiny-ribbon {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.shiny-slide-editor-view[b-duqiu3yexe] {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+}
+
+/* The rail and the slide side by side, filling what the ribbon and status line leave. */
+.slide-body[b-duqiu3yexe] {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+}
+
+.slide-rail-pane[b-duqiu3yexe] {
+    flex: 0 0 180px;
+    min-height: 0;
+    border-right: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+}
+
+/* A phone has room for the slide or the rail, and the slide is the point. */
+@media (max-width: 600px) {
+    .slide-rail-pane[b-duqiu3yexe] { display: none; }
+}
+
+.slide-main[b-duqiu3yexe] {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+/* min-height:0 matters: without it the flex child refuses to shrink and the canvas overflows. */
+.slide-surface[b-duqiu3yexe] {
+    flex: 1 1 auto;
+    min-height: 0;
+    position: relative;
+}
+
+.slide-notes[b-duqiu3yexe] {
+    flex: 0 0 auto;
+    border-top: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+}
+
+.slide-notes textarea[b-duqiu3yexe] {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    height: 96px;
+    resize: vertical;
+    padding: 8px 12px;
+    border: 0;
+    outline: none;
+    background: var(--shiny-color-surface, #F6FAFE);
+    color: var(--shiny-color-on-surface, #161C23);
+    font: inherit;
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+.slide-status[b-duqiu3yexe] {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex: 0 0 auto;
+    padding: 4px 10px;
+    border-top: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    color: var(--shiny-color-on-surface-variant, #3B475B);
+    font-size: 12px;
+}
+
+/*
+    The row every toolbar control sits in.
+
+    ShinyToolbar puts ChildContent inside a plain block, so without this the controls are inline-level
+    boxes on a text line and align to the *text baseline* - which sits in a different place for a
+    button (its label), a select (its own metrics) and a swatch (its bottom edge). Making the row a
+    flex container replaces baseline alignment with centre alignment, which is the only thing that
+    puts every control on the same line.
+*/
+.slide-toolbar[b-duqiu3yexe] {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+
+    /*
+        Visible, and it has to stay that way. Every picker in this row opens a popover positioned below
+        it, and CSS forces a scroll container on both axes the moment either one is not visible - so an
+        overflow-x:auto here to scroll a crowded bar would silently clip the font list, the colour
+        spectrum and the highlight gallery. A bar too narrow for its contents overflows instead, which
+        is what ShinyToolbar itself does and for the same reason.
+    */
+    overflow: visible;
+
+    /*
+        Wrap, because the alternative to wrapping is clipping. A bar this full does not fit a narrow
+        window, and scrolling it is not available: a scroll container clips on both axes, which would
+        take the popovers with it. ShinyToolbar applies its Height as a min-height, so a second row
+        makes the bar taller rather than being cut off by it.
+    */
+    flex-wrap: wrap;
+    row-gap: 4px;
+    align-content: center;
+
+    /* One height for every control in the bar, read by the core pickers as well as the rules below. */
+    --shiny-picker-height: 30px;
+}
+
+/*
+    ::deep, because the highlight and insert buttons are separate components.
+    Blazor scopes a stylesheet to the markup in its own file, so a bare .shiny-office-btn rule here compiles to
+    .shiny-office-btn[this-component] and cannot reach a button rendered by another one. ::deep moves the scope
+    onto .slide-toolbar, so the rule reaches every descendant of the row whatever component drew it.
+*/
+.slide-toolbar[b-duqiu3yexe]  .shiny-office-btn {
+    /* inline-flex + centre is what centres the icon in the box. */
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+
+    /* Without border-box the 1px border is added to the 30px, so a button is 32px while a picker next
+       to it is 30 - a two-pixel step that reads as exactly the kind of slight misalignment reported. */
+    box-sizing: border-box;
+    min-width: 30px;
+    height: var(--shiny-picker-height, 30px);
+    padding: 0 7px;
+    border: 1px solid transparent;
+    border-radius: 5px;
+    background: transparent;
+    color: inherit;
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.slide-toolbar[b-duqiu3yexe]  .shiny-office-btn:hover:not(:disabled) { background: color-mix(in srgb, currentColor 10%, transparent); }
+
+.slide-toolbar[b-duqiu3yexe]  .shiny-office-btn:disabled { opacity: 0.35; cursor: default; }
+
+/* The active state has to survive the hover background, hence the border as well as the fill. */
+.slide-toolbar[b-duqiu3yexe]  .shiny-office-btn.on {
+    background: color-mix(in srgb, var(--shiny-color-primary, #0055D9) 22%, transparent);
+    border-color: color-mix(in srgb, var(--shiny-color-primary, #0055D9) 55%, transparent);
+}
+
+/*
+    The icons are inline SVG injected as a MarkupString, so they carry no CSS-isolation scope
+    attribute of their own and are only reachable through ::deep. They stroke in currentColor, which
+    is what makes one icon set follow the toolbar's colour, the theme and the disabled opacity.
+
+    display:block on the svg matters: an inline svg sits on a text baseline and leaves a few pixels of
+    descender space under it, which is enough to push the icon off-centre in a 30px button.
+*/
+.slide-toolbar[b-duqiu3yexe]  .shiny-office-btn svg {
+    display: block;
+    flex: 0 0 auto;
+}
+
+/* The two arrows and the counter are one control, so they sit on one line. */
+.slide-nav[b-duqiu3yexe] {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+}
+
+.slide-count[b-duqiu3yexe] {
+    flex: 0 0 auto;
+    min-width: 46px;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+}
+
+/*
+    A separator is a <span>, and a span is display:inline, where width and height simply do not apply -
+    so before the row became a flex container this rule was drawing nothing at all. As a flex item the
+    span is blockified and the two dimensions take effect.
+*/
+.slide-sep[b-duqiu3yexe] {
+    flex: 0 0 auto;
+    width: 1px;
+    height: 22px;
+    margin: 0 3px;
+    background: var(--shiny-color-outline-variant, #BBC7DF);
+}
+
+/*
+    A pinned Theme puts .shiny-theme-dark / .shiny-theme-light on this root (OfficeScheme.ScopeClass),
+    which re-derives every --shiny-color-* token beneath it, so the ribbon, its pickers and the rest of
+    the chrome match the canvas instead of the page. The root also takes the scope's own ink and
+    ground: chrome whose text only inherits its colour would otherwise keep the page's ink - dark text
+    on the scoped dark surface.
+*/
+.shiny-slide-editor-view.shiny-office-scoped[b-duqiu3yexe] {
+    color: var(--shiny-color-on-surface, #161C23);
+    background: var(--shiny-color-surface, #F6FAFE);
+}
+
+/*
+    The built-in delete confirmation. Absolutely placed over the slide surface - which is the
+    positioned box - so it covers the slide it is about and never the ribbon's pickers.
+*/
+.slide-confirm-backdrop[b-duqiu3yexe] {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: color-mix(in srgb, var(--shiny-color-scrim, #000000) 32%, transparent);
+}
+
+.slide-confirm[b-duqiu3yexe] {
+    width: min(360px, 100%);
+    padding: 18px 20px 14px;
+    border-radius: 12px;
+    background: var(--shiny-color-surface-container-high, #E2E6EA);
+    color: var(--shiny-color-on-surface, #161C23);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+}
+
+.slide-confirm-title[b-duqiu3yexe] {
+    font-size: 16px;
+    font-weight: 600;
+    margin-bottom: 6px;
+}
+
+.slide-confirm-body[b-duqiu3yexe] {
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--shiny-color-on-surface-variant, #3B475B);
+    overflow-wrap: anywhere;
+}
+
+.slide-confirm-actions[b-duqiu3yexe] {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 16px;
+}
+
+.slide-confirm-actions button[b-duqiu3yexe] {
+    min-width: 76px;
+    padding: 7px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.slide-confirm-actions button:focus-visible[b-duqiu3yexe] {
+    outline: 2px solid var(--shiny-color-primary, #0055D9);
+    outline-offset: 2px;
+}
+
+.slide-confirm-actions .slide-confirm-danger[b-duqiu3yexe] {
+    border-color: transparent;
+    background: var(--shiny-color-error, #C20014);
+    color: var(--shiny-color-on-error, #FFFFFF);
+}
+
+.slide-status > span[b-duqiu3yexe] {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.slide-status-notes[b-duqiu3yexe] {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex: 0 0 auto;
+    padding: 2px 8px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+.slide-status-notes[b-duqiu3yexe]  svg,
+.slide-status-notes svg[b-duqiu3yexe] {
+    width: 16px;
+    height: 16px;
+}
+
+.slide-status-tools[b-duqiu3yexe] {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    flex: 0 0 auto;
+}
+
+.slide-status-count[b-duqiu3yexe] {
+    flex: 0 0 auto;
+    font-variant-numeric: tabular-nums;
+}
+
+.slide-status-hint[b-duqiu3yexe] {
+    flex: 1 1 auto;
+    opacity: 0.8;
+}
+
+.slide-status-zoom[b-duqiu3yexe] {
+    min-width: 42px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+
+/* ── ribbon galleries: themes, variants, transitions, animations, table styles ── */
+.slide-gallery[b-duqiu3yexe] {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-rows: auto;
+    gap: 3px;
+    max-width: 520px;
+    overflow-x: auto;
+}
+
+.slide-gallery-tall[b-duqiu3yexe] {
+    grid-template-rows: repeat(2, auto);
+    max-width: 640px;
+}
+
+.slide-gallery-item[b-duqiu3yexe] {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-width: 44px;
+    padding: 2px;
+    border: 1px solid transparent;
+    border-radius: 5px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 11px;
+    cursor: pointer;
+}
+
+.slide-gallery-item:hover:not(:disabled)[b-duqiu3yexe] { border-color: var(--shiny-color-outline-variant, #BBC7DF); }
+.slide-gallery-item:disabled[b-duqiu3yexe] { opacity: 0.4; cursor: default; }
+
+.slide-gallery-item.on[b-duqiu3yexe] {
+    border-color: var(--shiny-color-primary, #0055D9);
+    background: color-mix(in srgb, var(--shiny-color-primary, #0055D9) 14%, transparent);
+}
+
+.slide-gallery-word[b-duqiu3yexe] {
+    flex-direction: row;
+    min-width: 88px;
+    justify-content: flex-start;
+    padding: 2px 6px;
+}
+
+.slide-gallery-word[b-duqiu3yexe]  svg,
+.slide-gallery-word svg[b-duqiu3yexe] {
+    width: 16px;
+    height: 16px;
+    flex: 0 0 auto;
+}
+
+/* PowerPoint's colours for the three families: green in, gold emphasis, red out. */
+.slide-anim-entrance[b-duqiu3yexe] { --anim-mark: #3E8E41; }
+.slide-anim-emphasis[b-duqiu3yexe] { --anim-mark: #C9A227; }
+.slide-anim-exit[b-duqiu3yexe] { --anim-mark: #C0392B; }
+
+.slide-gallery-word.slide-anim-entrance[b-duqiu3yexe]  svg,
+.slide-gallery-word.slide-anim-emphasis[b-duqiu3yexe]  svg,
+.slide-gallery-word.slide-anim-exit[b-duqiu3yexe]  svg { color: var(--anim-mark); }
+
+.slide-theme-swatch[b-duqiu3yexe] {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-start;
+    width: 64px;
+    height: 36px;
+    padding: 3px 5px;
+    box-sizing: border-box;
+    border: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    border-radius: 3px;
+    font-size: 13px;
+}
+
+.slide-theme-accents[b-duqiu3yexe] {
+    position: absolute;
+    left: 4px;
+    right: 4px;
+    bottom: 4px;
+    display: flex;
+    gap: 2px;
+}
+
+.slide-theme-accents i[b-duqiu3yexe] {
+    flex: 1 1 0;
+    height: 5px;
+}
+
+.slide-table-swatch[b-duqiu3yexe] {
+    display: block;
+    width: 40px;
+    height: 28px;
+    border: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    background:
+        linear-gradient(var(--band) 0 30%, transparent 30%),
+        repeating-linear-gradient(transparent 0 7px, color-mix(in srgb, var(--band) 25%, transparent) 7px 14px);
+}
+
+.slide-field[b-duqiu3yexe] {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.slide-field input[type="number"][b-duqiu3yexe] {
+    width: 58px;
+}
+
+.slide-field input[b-duqiu3yexe],
+.slide-field select[b-duqiu3yexe],
+.slide-replace input[b-duqiu3yexe],
+.slide-dialog input[type="text"][b-duqiu3yexe],
+.slide-dialog input[type="url"][b-duqiu3yexe],
+.slide-dialog input[type="number"][b-duqiu3yexe],
+.slide-dialog select[b-duqiu3yexe] {
+    box-sizing: border-box;
+    height: 24px;
+    padding: 0 6px;
+    border: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    border-radius: 4px;
+    background: var(--shiny-color-surface, #F6FAFE);
+    color: var(--shiny-color-on-surface, #161C23);
+    font: inherit;
+    font-size: 12px;
+}
+
+.slide-replace[b-duqiu3yexe] {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+}
+
+.slide-replace input[b-duqiu3yexe] { width: 120px; }
+
+/* The media buttons are labels wrapping a real file input, hidden. */
+.slide-media[b-duqiu3yexe] {
+    display: flex;
+    gap: 4px;
+}
+
+.slide-media label[b-duqiu3yexe] {
+    position: relative;
+    gap: 4px;
+}
+
+.slide-media label.is-disabled[b-duqiu3yexe] { opacity: 0.35; pointer-events: none; }
+
+.slide-media[b-duqiu3yexe]  input[type="file"] {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+
+/* ── outline view ── the deck's text, a slide per entry, where the rail was. */
+.slide-outline-pane[b-duqiu3yexe] {
+    flex: 0 0 min(40%, 420px);
+    min-height: 0;
+    overflow-y: auto;
+    padding: 8px;
+    border-right: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    background: var(--shiny-color-surface, #F6FAFE);
+}
+
+.slide-outline-entry[b-duqiu3yexe] {
+    display: flex;
+    gap: 8px;
+    padding: 6px 4px;
+    border-radius: 6px;
+}
+
+.slide-outline-entry.on[b-duqiu3yexe] { background: color-mix(in srgb, var(--shiny-color-primary, #0055D9) 10%, transparent); }
+
+.slide-outline-number[b-duqiu3yexe] {
+    flex: 0 0 22px;
+    text-align: right;
+    font-size: 12px;
+    opacity: 0.7;
+    padding-top: 4px;
+}
+
+.slide-outline-text[b-duqiu3yexe] {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.slide-outline-title[b-duqiu3yexe],
+.slide-outline-body[b-duqiu3yexe] {
+    width: 100%;
+    box-sizing: border-box;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--shiny-color-on-surface, #161C23);
+    font: inherit;
+}
+
+.slide-outline-title[b-duqiu3yexe] { font-weight: 600; font-size: 14px; padding: 2px 4px; }
+.slide-outline-body[b-duqiu3yexe] { font-size: 13px; padding: 2px 4px 2px 18px; resize: vertical; tab-size: 2; }
+
+.slide-outline-title:focus[b-duqiu3yexe],
+.slide-outline-body:focus[b-duqiu3yexe] {
+    outline: none;
+    border-color: var(--shiny-color-primary, #0055D9);
+}
+
+/* ── animation pane ── */
+.slide-animation-pane[b-duqiu3yexe] {
+    flex: 0 0 260px;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px;
+    border-left: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    background: var(--shiny-color-surface-container-low, #EFF4FB);
+    overflow-y: auto;
+    font-size: 12px;
+}
+
+.slide-pane-title[b-duqiu3yexe] {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-weight: 600;
+}
+
+.slide-pane-title button[b-duqiu3yexe],
+.slide-pane-play[b-duqiu3yexe],
+.slide-animation-list button[b-duqiu3yexe] {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+.slide-pane-title[b-duqiu3yexe]  svg,
+.slide-pane-play[b-duqiu3yexe]  svg,
+.slide-animation-list[b-duqiu3yexe]  svg {
+    width: 14px;
+    height: 14px;
+}
+
+.slide-animation-list[b-duqiu3yexe] {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.slide-animation-list li[b-duqiu3yexe] {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 4px;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.slide-animation-list li.on[b-duqiu3yexe] { background: color-mix(in srgb, var(--shiny-color-primary, #0055D9) 16%, transparent); }
+
+.slide-anim-click[b-duqiu3yexe] { flex: 0 0 14px; text-align: right; opacity: 0.7; }
+.slide-anim-mark[b-duqiu3yexe] { flex: 0 0 8px; height: 8px; border-radius: 2px; background: var(--anim-mark, #888888); }
+.slide-anim-name[b-duqiu3yexe] { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.slide-anim-effect[b-duqiu3yexe] { flex: 0 0 auto; opacity: 0.75; }
+
+@media (max-width: 600px) {
+    .slide-animation-pane[b-duqiu3yexe], .slide-outline-pane[b-duqiu3yexe] { display: none; }
+}
+
+/* ── dialogs ── */
+.slide-dialog[b-duqiu3yexe] {
+    width: min(560px, 100%);
+    max-height: calc(100% - 32px);
+    overflow-y: auto;
+}
+
+.slide-dialog-stack[b-duqiu3yexe] {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 13px;
+}
+
+.slide-dialog-row[b-duqiu3yexe] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    margin-bottom: 8px;
+}
+
+.slide-dialog-indent[b-duqiu3yexe] { margin-left: 22px; }
+
+.slide-chart-grid[b-duqiu3yexe] {
+    overflow: auto;
+    max-height: 320px;
+    font-size: 12px;
+}
+
+.slide-chart-grid table[b-duqiu3yexe] { border-collapse: collapse; }
+.slide-chart-grid th[b-duqiu3yexe], .slide-chart-grid td[b-duqiu3yexe] { padding: 2px; }
+.slide-chart-grid input[b-duqiu3yexe] { width: 90px; }
+
+.slide-chart-grid button[b-duqiu3yexe] {
+    border: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    border-radius: 4px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    padding: 2px 6px;
+}
+
+.slide-confirm-actions .slide-confirm-primary[b-duqiu3yexe] {
+    border-color: transparent;
+    background: var(--shiny-color-primary, #0055D9);
+    color: var(--shiny-color-on-primary, #FFFFFF);
+}
+
+.slide-status-notes:hover:not(:disabled)[b-duqiu3yexe] { background: color-mix(in srgb, currentColor 10%, transparent); }
+.slide-status-notes.on[b-duqiu3yexe] { background: color-mix(in srgb, currentColor 14%, transparent); }
+.slide-status-notes:disabled[b-duqiu3yexe] { opacity: 0.4; cursor: default; }
+
+/*
+    PowerPoint's groups put a large button beside a column of rows - New Slide next to Layout / Reset /
+    Section, Shapes / Arrange / Quick Styles next to Fill and Outline. The ribbon stacks a group that
+    holds rows (right for Font and Paragraph, which are nothing but rows), and here that stacked the
+    large buttons on top of the rows and made the Drawing group five buttons tall. Such a group goes
+    back to the ribbon's column grid, where a large item spans the rows and each row takes one.
+*/
+.slide-toolbar[b-duqiu3yexe]  .shiny-ribbon-group__items:has(.shiny-ribbon-row):has(.is-large) {
+    display: grid;
+    align-items: center;
+    justify-items: start;
+}
+
+/* ---- the PowerPoint shell ---- */
+
+/* The shell is a child component: its root carries its own scope, so it is reached with ::deep. */
+.shiny-slide-editor-view.has-shell[b-duqiu3yexe] >  .office-shell {
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+/* Backstage > Print: the slide being edited, drawn as it will print. */
+.slide-print-preview[b-duqiu3yexe] {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    border: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    background: var(--shiny-color-surface, #F6FAFE);
+}
+/* _content/Shiny.Blazor.Controls.Office/SlideRail.razor.rz.scp.css */
+.shiny-slide-rail[b-e347xwnjd2] {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+}
+
+.shiny-slide-rail[b-e347xwnjd2]  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+/* _content/Shiny.Blazor.Controls.Office/SlideView.razor.rz.scp.css */
+.shiny-slides[b-ay8175cn6b] {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    outline: none;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+}
+
+/* SKCanvasView renders the <canvas> itself, so this rule has to cross a component boundary.
+   Without ::deep the scope attribute never lands on that element, the rule silently does nothing,
+   and the canvas keeps its intrinsic 300x150 default. */
+.shiny-slides[b-ay8175cn6b]  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: pointer;
+}
+
+/* ── presenting ──────────────────────────────────────────────────────────────────────────────────
+   The class, not the Fullscreen API, is what covers the screen: a fullscreen request can be refused
+   (an iframe without allowfullscreen, iOS Safari, prerendering) and the deck still has to fill the
+   window. The component drops its inline Style while presenting for the same reason - an inline
+   height from the host would beat every rule here. */
+.shiny-slides-presenting[b-ay8175cn6b] {
+    position: fixed;
+    inset: 0;
+    z-index: 2147483000;
+    width: 100vw;
+    height: 100vh;
+    background: #000;
+}
+
+/* Set by slideView.js after a few seconds of no pointer or key activity. */
+.shiny-slides-presenting.is-idle[b-ay8175cn6b] {
+    cursor: none;
+}
+
+/* The bar goes; the notes panel stays. Notes are opened deliberately and read while the presenter is
+   talking rather than moving the mouse - fading them out on the same timer means wiggling the pointer
+   to finish a sentence. */
+.shiny-slides-presenting.is-idle .shiny-slides-chrome[b-ay8175cn6b] {
+    opacity: 0;
+    /* Faded *and* inert: a bar left at zero opacity still swallows the click meant to advance the
+       slide underneath it. */
+    pointer-events: none;
+}
+
+.shiny-slides-chrome[b-ay8175cn6b] {
+    position: absolute;
+    left: 50%;
+    bottom: 20px;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 4px 8px;
+    border-radius: 22px;
+    background: rgba(0, 0, 0, 0.8);
+    color: #fff;
+    opacity: 1;
+    transition: opacity 0.2s ease;
+}
+
+.shiny-slides-btn[b-ay8175cn6b] {
+    min-width: 36px;
+    height: 32px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 16px;
+    background: transparent;
+    color: #fff;
+    font-size: 1.25rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.shiny-slides-btn-text[b-ay8175cn6b] {
+    font-size: 0.85rem;
+}
+
+.shiny-slides-btn:hover:not(:disabled)[b-ay8175cn6b] {
+    background: rgba(255, 255, 255, 0.16);
+}
+
+.shiny-slides-btn:disabled[b-ay8175cn6b] {
+    opacity: 0.35;
+    cursor: default;
+}
+
+.shiny-slides-counter[b-ay8175cn6b] {
+    min-width: 6ch;
+    text-align: center;
+    font-size: 0.85rem;
+    font-variant-numeric: tabular-nums;
+}
+
+/* The canvas lives in a stage so the presenter view can put a column beside it. */
+.shiny-slides-stage[b-ay8175cn6b] {
+    position: absolute;
+    inset: 0;
+}
+
+/* ── presenter view ── the slide on the left, everything the presenter needs on the right. */
+.shiny-slides-presenter .shiny-slides-stage[b-ay8175cn6b] {
+    right: min(38%, 520px);
+}
+
+.shiny-slides-presenter-side[b-ay8175cn6b] {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(38%, 520px);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px;
+    box-sizing: border-box;
+    background: #1B1B1D;
+    color: #EDEDED;
+}
+
+.shiny-slides-presenter-top[b-ay8175cn6b] {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.shiny-slides-timer[b-ay8175cn6b] {
+    font-size: 1.6rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.shiny-slides-presenter-top .shiny-slides-counter[b-ay8175cn6b] {
+    margin-left: auto;
+}
+
+.shiny-slides-next-label[b-ay8175cn6b] {
+    font-size: 0.8rem;
+    opacity: 0.7;
+}
+
+.shiny-slides-next[b-ay8175cn6b] {
+    flex: 0 0 auto;
+    aspect-ratio: 16 / 9;
+    width: 100%;
+}
+
+.shiny-slides-next[b-ay8175cn6b]  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.shiny-slides-presenter-notes[b-ay8175cn6b] {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    line-height: 1.4;
+    padding: 10px;
+    border-radius: 8px;
+    background: #111113;
+}
+
+.shiny-slides-presenter-bar[b-ay8175cn6b] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.shiny-slides-presenter-bar .shiny-slides-btn[aria-pressed="true"][b-ay8175cn6b] {
+    background: rgba(255, 255, 255, 0.22);
+}
+
+.shiny-slides-notes[b-ay8175cn6b] {
+    position: absolute;
+    left: 50%;
+    bottom: 68px;
+    transform: translateX(-50%);
+    width: min(900px, calc(100% - 48px));
+    max-height: 30%;
+    overflow-y: auto;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: rgba(0, 0, 0, 0.8);
+    color: #fff;
+    font-size: 0.9rem;
+    line-height: 1.4;
+    white-space: pre-wrap;
+    opacity: 1;
+    transition: opacity 0.2s ease;
+}
+/* _content/Shiny.Blazor.Controls.Office/SpreadsheetFillButton.razor.rz.scp.css */
+/*
+    The split fill button and its gallery.
+
+    Shared shell classes (.shiny-office-picker, .shiny-office-backdrop, .shiny-office-panel) are
+    repeated here rather than factored out, for the reason OfficeHighlightButton gives: Blazor's
+    scoped CSS is per component, so a shared file would have to be unscoped and would then leak these
+    names into every consuming app.
+*/
+.shiny-office-picker[b-h388ut6mbt] {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+
+    /* The toolbar row is a flex container, and a flex item shrinks by default — so without this the
+       button squashes below its own width as soon as the bar runs out of room. */
+    flex: 0 0 auto;
+}
+
+.shiny-office-backdrop[b-h388ut6mbt] {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+}
+
+.shiny-office-panel[b-h388ut6mbt] {
+    /* Load-bearing, not cosmetic: the panel carries `popover` so a clipping host can raise it into the
+       top layer, and the UA stylesheet gives every [popover] `display: none` until it is shown. Without
+       an explicit display here the panel is invisible anywhere it is NOT inside such a host. */
+    display: block;
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    z-index: 41;
+    padding: 8px;
+    border-radius: 8px;
+    background: var(--shiny-color-surface, #F6FAFE);
+    border: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+}
+
+.shiny-office-btn-chevron[b-h388ut6mbt] {
+    min-width: 18px;
+    padding: 0 1px;
+}
+
+.shiny-office-btn-chevron[b-h388ut6mbt]  svg {
+    display: block;
+}
+
+.fill-glyph[b-h388ut6mbt] {
+    display: inline-flex;
+    align-items: center;
+    line-height: 1;
+}
+
+/*
+    ::deep because the icon arrives as a MarkupString and carries no scope attribute of its own.
+
+    The drop is the one part of the set that is not currentColor: it is filled with the colour the
+    button would apply, which is the whole reason this control is an exception to the monochrome rule.
+    The outline stays currentColor so a pale swatch — or none at all — is still a visible shape.
+*/
+.fill-glyph[b-h388ut6mbt]  svg {
+    display: block;
+}
+
+.fill-glyph[b-h388ut6mbt]  path {
+    fill: var(--fill-swatch, transparent);
+}
+
+.fill-grid[b-h388ut6mbt] {
+    display: grid;
+    grid-template-columns: repeat(8, 20px);
+    gap: 4px;
+}
+
+.fill-swatch[b-h388ut6mbt] {
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    cursor: pointer;
+    border-radius: 3px;
+    border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+}
+
+.fill-swatch.on[b-h388ut6mbt] {
+    outline: 2px solid var(--shiny-color-primary, #0055D9);
+    outline-offset: 1px;
+}
+
+.fill-clear[b-h388ut6mbt] {
+    width: 100%;
+    margin-top: 8px;
+    padding: 5px 8px;
+    cursor: pointer;
+    font-size: 12px;
+    border-radius: 4px;
+    border: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    background: transparent;
+    color: inherit;
+}
+
+.fill-clear:hover[b-h388ut6mbt] {
+    background: var(--shiny-color-surface-variant, #E8EEF6);
+}
+/* _content/Shiny.Blazor.Controls.Office/SpreadsheetToolbar.razor.rz.scp.css */
+/*
+    These bars host 30px pickers beside 24px icon buttons. The row height is set here, on the wrapper,
+    so every group in the ribbon is in step - left to each group, the picker would grow only its own
+    rows and the groups would stop lining up with one another. It goes on the ribbon element rather
+    than this wrapper because the ribbon sets the same property on itself, which would win over an
+    inherited value.
+*/
+.sheet-toolbar[b-ogrtvihzd2]  .shiny-ribbon {
+    --shiny-ribbon-row-h: 32px;
+}
+
+/*
+    The ribbon is a flex item in the bar, so left alone it shrinks to its content and the strip's
+    surface stops where the last group does - the rest of the row falls through to whatever is behind
+    the editor, which reads as a bar that is missing its right-hand half.
+*/
+.sheet-toolbar[b-ogrtvihzd2]  .shiny-ribbon {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+/*
+    The toolbar row.
+
+    A flex container rather than the block it would otherwise be: left to itself every control here is
+    an inline-level box on a text line and aligns to the *text baseline*, which sits in a different
+    place for a button (its label), a select (its own metrics) and a swatch (its bottom edge).
+*/
+.sheet-toolbar[b-ogrtvihzd2] {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 6px;
+    min-width: 0;
+    border-bottom: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    background: var(--shiny-color-surface, #F6FAFE);
+
+    /*
+        One height for every control in the bar, in one place. The pickers come from the core package
+        and size themselves from this variable.
+    */
+    --shiny-picker-height: 30px;
+
+    /*
+        Wrap, because the alternative is clipping. Every picker in this row opens a popover positioned
+        below it, and CSS forces a scroll container on both axes the moment either one is not visible
+        — so an overflow-x:auto to scroll a crowded bar would silently clip the font list, the colour
+        spectrum and the menus below.
+    */
+    flex-wrap: wrap;
+    row-gap: 4px;
+    align-content: center;
+
+    /* And for the same reason, this must stay visible. */
+    overflow: visible;
+}
+
+/*
+    ::deep, because every button in this row is a separate component. Blazor scopes a stylesheet to
+    the markup in its own file, so a bare .shiny-office-btn rule here compiles to
+    .shiny-office-btn[this-component] and cannot reach a button another component rendered — which
+    would leave the whole bar as unstyled browser default buttons.
+*/
+.sheet-toolbar[b-ogrtvihzd2]  .shiny-office-btn {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+
+    /* Without border-box the 1px border is added to the 30px, so a button is 32px while a select
+       beside it is 30 — a two-pixel step that reads as a rendering bug. */
+    box-sizing: border-box;
+    min-width: 30px;
+    height: var(--shiny-picker-height, 30px);
+    padding: 0 7px;
+    border: 1px solid transparent;
+    border-radius: 5px;
+    background: transparent;
+    color: inherit;
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.sheet-toolbar[b-ogrtvihzd2]  .shiny-office-btn:hover:not(:disabled) { background: color-mix(in srgb, currentColor 10%, transparent); }
+
+.sheet-toolbar[b-ogrtvihzd2]  .shiny-office-btn:disabled { opacity: 0.35; cursor: default; }
+
+/* The active state has to survive the hover background, hence the border as well as the fill. */
+.sheet-toolbar[b-ogrtvihzd2]  .shiny-office-btn.on {
+    background: color-mix(in srgb, var(--shiny-color-primary, #0055D9) 22%, transparent);
+    border-color: color-mix(in srgb, var(--shiny-color-primary, #0055D9) 55%, transparent);
+}
+
+.sheet-toolbar[b-ogrtvihzd2]  .shiny-office-btn-chevron {
+    min-width: 20px;
+    padding: 0 2px;
+}
+
+/*
+    The icons are inline SVG injected as a MarkupString, so they carry no CSS-isolation scope
+    attribute and are only reachable through ::deep. display:block matters: an inline svg sits on a
+    text baseline and leaves descender space under it, enough to push the icon off-centre in a 30px
+    button.
+*/
+.sheet-toolbar[b-ogrtvihzd2]  .shiny-office-btn svg {
+    display: block;
+    flex: 0 0 auto;
+}
+
+/*
+    A separator is a <span>, and a span is display:inline, where width and height do not apply. As a
+    flex item it is blockified and the two dimensions take effect.
+*/
+.sheet-sep[b-ogrtvihzd2] {
+    flex: 0 0 auto;
+    width: 1px;
+    height: 22px;
+    margin: 0 3px;
+    background: var(--shiny-color-outline, #6C788D);
+}
+
+/*
+    The split buttons' shell.
+
+    Repeated here rather than shared with OfficeHighlightButton, for the reason that file gives:
+    Blazor's scoped CSS is per component, so a shared file would have to be unscoped and would then
+    leak these names into every consuming app. These three are used by this component's own markup,
+    which is why they need no ::deep.
+*/
+.shiny-office-picker[b-ogrtvihzd2] {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    flex: 0 0 auto;
+}
+
+.shiny-office-backdrop[b-ogrtvihzd2] {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+}
+
+/*
+    An opaque background is not decoration here: the panel opens over the second row of a wrapped
+    toolbar, and without one the buttons underneath show straight through the menu.
+*/
+.shiny-office-panel[b-ogrtvihzd2] {
+    /* Load-bearing, not cosmetic: the panel carries `popover` so a clipping host can raise it into the
+       top layer, and the UA stylesheet gives every [popover] `display: none` until it is shown. Without
+       an explicit display here the panel is invisible anywhere it is NOT inside such a host. */
+    display: block;
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    z-index: 41;
+    padding: 8px;
+    border-radius: 8px;
+    background: var(--shiny-color-surface, #F6FAFE);
+    border: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+}
+
+/* The number-format and auto-function menus, which the split buttons open. */
+.sheet-menu[b-ogrtvihzd2] {
+    display: flex;
+    flex-direction: column;
+    min-width: 200px;
+    padding: 4px;
+    gap: 1px;
+}
+
+.sheet-menu-item[b-ogrtvihzd2] {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    width: 100%;
+    padding: 6px 8px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.sheet-menu-item:hover[b-ogrtvihzd2] { background: color-mix(in srgb, currentColor 10%, transparent); }
+
+.sheet-menu-item.on[b-ogrtvihzd2] { background: color-mix(in srgb, var(--shiny-color-primary, #0055D9) 22%, transparent); }
+
+/*
+    The sample of what the format does to a number. Tabular figures so the column of samples lines up
+    on its digits rather than jittering between entries.
+*/
+.sheet-menu-sample[b-ogrtvihzd2] {
+    color: var(--shiny-color-on-surface-variant, #3B475B);
+    font-family: var(--shiny-type-font-family-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+/* _content/Shiny.Blazor.Controls.Office/SpreadsheetView.razor.rz.scp.css */
+/* The grid and the sheet strip stack; the strip takes what it needs and the grid takes the rest. */
+.shiny-spreadsheet-host[b-zxlsd3ynwi] {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+}
+
+/* min-height:0 matters: without it the flex child refuses to shrink and the canvas pushes the sheet
+   strip off the bottom of the host. */
+.shiny-spreadsheet[b-zxlsd3ynwi] {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+    outline: none;
+
+    /* The grid handles its own scrolling, so browser text selection would only ever fight it. */
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+}
+
+/* SKCanvasView renders the <canvas> itself, so this rule has to cross a component boundary.
+   Without ::deep the scope attribute never lands on that element, the rule silently does nothing,
+   and the canvas keeps its intrinsic 300x150 default. */
+.shiny-spreadsheet[b-zxlsd3ynwi]  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.shiny-spreadsheet-editor[b-zxlsd3ynwi] {
+    position: absolute;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0 3px;
+    border: 2px solid var(--shiny-spreadsheet-selection, #217a3c);
+    border-radius: 0;
+    background: var(--shiny-spreadsheet-editor-bg, #fff);
+    color: var(--shiny-spreadsheet-editor-fg, #1a1a1a);
+    font: inherit;
+    font-size: 11pt;
+    outline: none;
+
+    /* Sits above the canvas, which is why the painter skips the cell underneath it. */
+    z-index: 2;
+}
+
+/*
+    A pinned Theme puts .shiny-theme-dark / .shiny-theme-light on this root (OfficeScheme.ScopeClass),
+    which re-derives every --shiny-color-* token beneath it, so the ribbon, its pickers and the rest of
+    the chrome match the canvas instead of the page. The root also takes the scope's own ink and
+    ground: chrome whose text only inherits its colour would otherwise keep the page's ink - dark text
+    on the scoped dark surface.
+*/
+.shiny-spreadsheet-host.shiny-office-scoped[b-zxlsd3ynwi] {
+    color: var(--shiny-color-on-surface, #161C23);
+    background: var(--shiny-color-surface, #F6FAFE);
+}
+
+
+/* -- inside the Office shell ------------------------------------------------------------------- */
+
+/* The shell fills the host; the sheet's own column (formula bar, grid, tabs) fills the shell's content. */
+.shiny-spreadsheet-host.has-shell[b-zxlsd3ynwi] >  .office-shell { flex: 1 1 auto; min-height: 0; }
+
+.shiny-spreadsheet-body[b-zxlsd3ynwi] {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    background: var(--shiny-color-surface, #F6FAFE);
+}
+
+/* The comments pane: every note in the workbook; a click goes to its cell. */
+.shiny-spreadsheet-notes[b-zxlsd3ynwi] {
+    list-style: none;
+    margin: 0;
+    padding: 4px 8px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.shiny-spreadsheet-note[b-zxlsd3ynwi] {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 2px 8px;
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--shiny-color-outline-variant, #BBC7DF);
+    border-radius: 6px;
+    background: var(--shiny-color-surface, #F6FAFE);
+    color: var(--shiny-color-on-surface, #161C23);
+    font: inherit;
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.shiny-spreadsheet-note:hover[b-zxlsd3ynwi] { background: var(--shiny-color-surface-container-high, #E2E6EA); }
+
+.shiny-spreadsheet-note__where[b-zxlsd3ynwi] { font-weight: 600; }
+
+.shiny-spreadsheet-note__author[b-zxlsd3ynwi] { color: var(--shiny-color-on-surface-variant, #3B475B); font-size: 12px; }
+
+.shiny-spreadsheet-note__text[b-zxlsd3ynwi] {
+    grid-column: 1 / -1;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.shiny-spreadsheet-notes__empty[b-zxlsd3ynwi] {
+    margin: 12px;
+    color: var(--shiny-color-on-surface-variant, #3B475B);
+    font-size: 13px;
+}

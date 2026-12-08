@@ -44,9 +44,19 @@ public sealed class FoundryAgentChatService(IConfiguration configuration) : IAge
         var client = new OpenAIClient(
             new ApiKeyCredential(configuration["Foundry:ApiKey"]!),
             new OpenAIClientOptions { Endpoint = endpointUri });
+        AgentSkillsProvider skills = new(
+            Path.Combine(AppContext.BaseDirectory, "skills"),
+            options: new AgentSkillsProviderOptions { DisableLoadSkillApproval = true });
         AIAgent agent = client.GetChatClient(configuration["Foundry:Model"]!).AsAIAgent(
-            instructions: "You are a helpful assistant. Respond clearly and use Markdown when it improves readability.",
-            name: "WordAssistant");
+            new ChatClientAgentOptions
+            {
+                Name = "WordAssistant",
+                ChatOptions = new()
+                {
+                    Instructions = "You are a helpful assistant. Respond clearly and use Markdown when it improves readability."
+                },
+                AIContextProviders = [skills]
+            });
 
         var response = await agent.RunAsync(message, cancellationToken: cancellationToken);
         return response.ToString();

@@ -1,0 +1,903 @@
+{
+  "runtimeTarget": {
+    "name": ".NETCoreApp,Version=v11.0",
+    "signature": ""
+  },
+  "compilationOptions": {},
+  "targets": {
+    ".NETCoreApp,Version=v11.0": {
+      "BlazorOffice/1.0.0": {
+        "dependencies": {
+          "BlazorOffice.Client": "1.0.0",
+          "Microsoft.Agents.AI.OpenAI": "1.29.0",
+          "Microsoft.AspNetCore.Components.WebAssembly.Server": "11.0.0"
+        },
+        "runtime": {
+          "BlazorOffice.dll": {}
+        }
+      },
+      "AngleSharp/1.11.0": {
+        "runtime": {
+          "lib/net10.0/AngleSharp.dll": {
+            "assemblyVersion": "1.11.0.0",
+            "fileVersion": "1.11.0.0",
+            "localPath": "AngleSharp.dll"
+          }
+        }
+      },
+      "AngleSharp.Css/1.6.0": {
+        "dependencies": {
+          "AngleSharp": "1.11.0"
+        },
+        "runtime": {
+          "lib/net10.0/AngleSharp.Css.dll": {
+            "assemblyVersion": "1.6.0.0",
+            "fileVersion": "1.6.0.0",
+            "localPath": "AngleSharp.Css.dll"
+          }
+        }
+      },
+      "DocumentFormat.OpenXml/3.5.1": {
+        "dependencies": {
+          "DocumentFormat.OpenXml.Framework": "3.5.1"
+        },
+        "runtime": {
+          "lib/net10.0/DocumentFormat.OpenXml.dll": {
+            "assemblyVersion": "3.5.1.0",
+            "fileVersion": "3.5.1.0",
+            "localPath": "DocumentFormat.OpenXml.dll"
+          }
+        }
+      },
+      "DocumentFormat.OpenXml.Framework/3.5.1": {
+        "dependencies": {
+          "System.IO.Packaging": "10.0.2"
+        },
+        "runtime": {
+          "lib/net10.0/DocumentFormat.OpenXml.Framework.dll": {
+            "assemblyVersion": "3.5.1.0",
+            "fileVersion": "3.5.1.0",
+            "localPath": "DocumentFormat.OpenXml.Framework.dll"
+          }
+        }
+      },
+      "ExcelNumberFormat/1.1.0": {
+        "runtime": {
+          "lib/netstandard2.0/ExcelNumberFormat.dll": {
+            "assemblyVersion": "1.1.0.0",
+            "fileVersion": "1.1.0.0",
+            "localPath": "ExcelNumberFormat.dll"
+          }
+        }
+      },
+      "Google.Protobuf/3.30.2": {
+        "runtime": {
+          "lib/net5.0/Google.Protobuf.dll": {
+            "assemblyVersion": "3.30.2.0",
+            "fileVersion": "3.30.2.0",
+            "localPath": "Google.Protobuf.dll"
+          }
+        }
+      },
+      "HarfBuzzSharp/14.2.1.401": {
+        "dependencies": {
+          "HarfBuzzSharp.NativeAssets.Win32": "14.2.1.401",
+          "HarfBuzzSharp.NativeAssets.macOS": "14.2.1.401"
+        },
+        "runtime": {
+          "lib/net10.0/HarfBuzzSharp.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "14.2.1.401",
+            "localPath": "HarfBuzzSharp.dll"
+          }
+        }
+      },
+      "HarfBuzzSharp.NativeAssets.macOS/14.2.1.401": {
+        "runtimeTargets": {
+          "runtimes/osx/native/libHarfBuzzSharp.dylib": {
+            "rid": "osx",
+            "assetType": "native",
+            "fileVersion": "0.0.0.0",
+            "localPath": "runtimes/osx/native/libHarfBuzzSharp.dylib"
+          }
+        }
+      },
+      "HarfBuzzSharp.NativeAssets.Win32/14.2.1.401": {
+        "runtimeTargets": {
+          "runtimes/win-arm64/native/libHarfBuzzSharp.dll": {
+            "rid": "win-arm64",
+            "assetType": "native",
+            "fileVersion": "0.0.0.0",
+            "localPath": "runtimes/win-arm64/native/libHarfBuzzSharp.dll"
+          },
+          "runtimes/win-arm64/native/libHarfBuzzSharp.pdb": {
+            "rid": "win-arm64",
+            "assetType": "native",
+            "fileVersion": "0.0.0.0",
+            "localPath": "runtimes/win-arm64/native/libHarfBuzzSharp.pdb"
+          },
+          "runtimes/win-x64/native/libHarfBuzzSharp.dll": {
+            "rid": "win-x64",
+            "assetType": "native",
+            "fileVersion": "0.0.0.0",
+            "localPath": "runtimes/win-x64/native/libHarfBuzzSharp.dll"
+          },
+          "runtimes/win-x64/native/libHarfBuzzSharp.pdb": {
+            "rid": "win-x64",
+            "assetType": "native",
+            "fileVersion": "0.0.0.0",
+            "localPath": "runtimes/win-x64/native/libHarfBuzzSharp.pdb"
+          },
+          "runtimes/win-x86/native/libHarfBuzzSharp.dll": {
+            "rid": "win-x86",
+            "assetType": "native",
+            "fileVersion": "0.0.0.0",
+            "localPath": "runtimes/win-x86/native/libHarfBuzzSharp.dll"
+          },
+          "runtimes/win-x86/native/libHarfBuzzSharp.pdb": {
+            "rid": "win-x86",
+            "assetType": "native",
+            "fileVersion": "0.0.0.0",
+            "localPath": "runtimes/win-x86/native/libHarfBuzzSharp.pdb"
+          }
+        }
+      },
+      "HtmlSanitizer/11.0.75": {
+        "dependencies": {
+          "AngleSharp": "1.11.0",
+          "AngleSharp.Css": "1.6.0"
+        },
+        "runtime": {
+          "lib/net8.0/HtmlSanitizer.dll": {
+            "assemblyVersion": "11.0.0.0",
+            "fileVersion": "11.0.75.0",
+            "localPath": "HtmlSanitizer.dll"
+          }
+        }
+      },
+      "Markdig/1.6.0": {
+        "runtime": {
+          "lib/net10.0/Markdig.dll": {
+            "assemblyVersion": "1.6.0.0",
+            "fileVersion": "1.6.0.0",
+            "localPath": "Markdig.dll"
+          }
+        }
+      },
+      "Microsoft.Agents.AI/1.29.0": {
+        "dependencies": {
+          "Microsoft.Agents.AI.Abstractions": "1.29.0",
+          "Microsoft.Extensions.AI": "11.0.1",
+          "Microsoft.Extensions.AI.Abstractions": "11.0.1",
+          "Microsoft.Extensions.AI.Evaluation": "11.0.1",
+          "Microsoft.Extensions.Compliance.Abstractions": "11.0.1",
+          "Microsoft.Extensions.VectorData.Abstractions": "11.0.1",
+          "Microsoft.ML.Tokenizers": "2.0.0"
+        },
+        "runtime": {
+          "lib/net11.0/Microsoft.Agents.AI.dll": {
+            "assemblyVersion": "1.29.0.0",
+            "fileVersion": "1.29.0.0",
+            "localPath": "Microsoft.Agents.AI.dll"
+          }
+        }
+      },
+      "Microsoft.Agents.AI.Abstractions/1.29.0": {
+        "dependencies": {
+          "Microsoft.Extensions.AI.Abstractions": "11.0.1"
+        },
+        "runtime": {
+          "lib/net11.0/Microsoft.Agents.AI.Abstractions.dll": {
+            "assemblyVersion": "1.29.0.0",
+            "fileVersion": "1.29.0.0",
+            "localPath": "Microsoft.Agents.AI.Abstractions.dll"
+          }
+        }
+      },
+      "Microsoft.Agents.AI.OpenAI/1.29.0": {
+        "dependencies": {
+          "Microsoft.Agents.AI": "1.29.0",
+          "Microsoft.Extensions.AI": "11.0.1",
+          "Microsoft.Extensions.AI.Abstractions": "11.0.1",
+          "Microsoft.Extensions.AI.Evaluation": "11.0.1",
+          "Microsoft.Extensions.AI.OpenAI": "11.0.1",
+          "Microsoft.Extensions.Compliance.Abstractions": "11.0.1",
+          "Microsoft.Extensions.VectorData.Abstractions": "11.0.1",
+          "Microsoft.ML.Tokenizers": "2.0.0",
+          "OpenAI": "2.15.0",
+          "System.ClientModel": "1.17.0"
+        },
+        "runtime": {
+          "lib/net11.0/Microsoft.Agents.AI.OpenAI.dll": {
+            "assemblyVersion": "1.29.0.0",
+            "fileVersion": "1.29.0.0",
+            "localPath": "Microsoft.Agents.AI.OpenAI.dll"
+          }
+        }
+      },
+      "Microsoft.AspNetCore.Components.WebAssembly/11.0.0": {
+        "dependencies": {
+          "Microsoft.JSInterop.WebAssembly": "11.0.0"
+        },
+        "runtime": {
+          "lib/net11.0/Microsoft.AspNetCore.Components.WebAssembly.dll": {
+            "assemblyVersion": "11.0.0.0",
+            "fileVersion": "11.0.26.53018",
+            "localPath": "Microsoft.AspNetCore.Components.WebAssembly.dll"
+          }
+        }
+      },
+      "Microsoft.AspNetCore.Components.WebAssembly.Server/11.0.0": {
+        "dependencies": {
+          "Microsoft.AspNetCore.Components.WebAssembly": "11.0.0"
+        },
+        "runtime": {
+          "lib/net11.0/Microsoft.AspNetCore.Components.WebAssembly.Server.dll": {
+            "assemblyVersion": "11.0.0.0",
+            "fileVersion": "11.0.26.53018",
+            "localPath": "Microsoft.AspNetCore.Components.WebAssembly.Server.dll"
+          }
+        }
+      },
+      "Microsoft.Extensions.AI/11.0.1": {
+        "dependencies": {
+          "Microsoft.Extensions.AI.Abstractions": "11.0.1",
+          "System.Numerics.Tensors": "11.0.0"
+        },
+        "runtime": {
+          "lib/net11.0/Microsoft.Extensions.AI.dll": {
+            "assemblyVersion": "11.0.0.0",
+            "fileVersion": "11.0.126.57002",
+            "localPath": "Microsoft.Extensions.AI.dll"
+          }
+        }
+      },
+      "Microsoft.Extensions.AI.Abstractions/11.0.1": {
+        "runtime": {
+          "lib/net11.0/Microsoft.Extensions.AI.Abstractions.dll": {
+            "assemblyVersion": "11.0.0.0",
+            "fileVersion": "11.0.126.57002",
+            "localPath": "Microsoft.Extensions.AI.Abstractions.dll"
+          }
+        }
+      },
+      "Microsoft.Extensions.AI.Evaluation/11.0.1": {
+        "dependencies": {
+          "Microsoft.Extensions.AI.Abstractions": "11.0.1"
+        },
+        "runtime": {
+          "lib/net11.0/Microsoft.Extensions.AI.Evaluation.dll": {
+            "assemblyVersion": "11.0.0.0",
+            "fileVersion": "11.0.126.57002",
+            "localPath": "Microsoft.Extensions.AI.Evaluation.dll"
+          }
+        }
+      },
+      "Microsoft.Extensions.AI.OpenAI/11.0.1": {
+        "dependencies": {
+          "Microsoft.Extensions.AI.Abstractions": "11.0.1",
+          "OpenAI": "2.15.0"
+        },
+        "runtime": {
+          "lib/net11.0/Microsoft.Extensions.AI.OpenAI.dll": {
+            "assemblyVersion": "11.0.0.0",
+            "fileVersion": "11.0.126.57002",
+            "localPath": "Microsoft.Extensions.AI.OpenAI.dll"
+          }
+        }
+      },
+      "Microsoft.Extensions.Compliance.Abstractions/11.0.1": {
+        "runtime": {
+          "lib/net11.0/Microsoft.Extensions.Compliance.Abstractions.dll": {
+            "assemblyVersion": "11.0.0.0",
+            "fileVersion": "11.0.126.57002",
+            "localPath": "Microsoft.Extensions.Compliance.Abstractions.dll"
+          }
+        }
+      },
+      "Microsoft.Extensions.VectorData.Abstractions/11.0.1": {
+        "dependencies": {
+          "Microsoft.Extensions.AI.Abstractions": "11.0.1"
+        },
+        "runtime": {
+          "lib/net11.0/Microsoft.Extensions.VectorData.Abstractions.dll": {
+            "assemblyVersion": "11.0.0.0",
+            "fileVersion": "11.0.126.57002",
+            "localPath": "Microsoft.Extensions.VectorData.Abstractions.dll"
+          }
+        }
+      },
+      "Microsoft.JSInterop.WebAssembly/11.0.0": {
+        "runtime": {
+          "lib/net11.0/Microsoft.JSInterop.WebAssembly.dll": {
+            "assemblyVersion": "11.0.0.0",
+            "fileVersion": "11.0.26.53018",
+            "localPath": "Microsoft.JSInterop.WebAssembly.dll"
+          }
+        }
+      },
+      "Microsoft.ML.Tokenizers/2.0.0": {
+        "dependencies": {
+          "Google.Protobuf": "3.30.2"
+        },
+        "runtime": {
+          "lib/net8.0/Microsoft.ML.Tokenizers.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "2.0.25.55704",
+            "localPath": "Microsoft.ML.Tokenizers.dll"
+          }
+        }
+      },
+      "OpenAI/2.15.0": {
+        "dependencies": {
+          "System.ClientModel": "1.17.0"
+        },
+        "runtime": {
+          "lib/net10.0/OpenAI.dll": {
+            "assemblyVersion": "2.15.0.0",
+            "fileVersion": "2.15.0.0",
+            "localPath": "OpenAI.dll"
+          }
+        }
+      },
+      "Shiny.Blazor.Controls/3.1.3": {
+        "dependencies": {
+          "Shiny.Controls.Gantt.Shared": "3.1.3",
+          "Shiny.Controls.Gauge.Shared": "3.1.3",
+          "Shiny.Controls.Keyboard.Shared": "3.1.3",
+          "Shiny.Controls.MotionIcons.Shared": "3.1.3",
+          "Shiny.Controls.RangePickers.Shared": "3.1.3"
+        },
+        "runtime": {
+          "lib/net11.0/Shiny.Blazor.Controls.dll": {
+            "assemblyVersion": "3.1.3.0",
+            "fileVersion": "3.1.3.0",
+            "localPath": "Shiny.Blazor.Controls.dll"
+          }
+        }
+      },
+      "Shiny.Blazor.Controls.Office/3.1.3": {
+        "dependencies": {
+          "Shiny.Blazor.Controls": "3.1.3",
+          "Shiny.Controls.Office.Shared": "3.1.3",
+          "Shiny.Controls.Office.Skia": "3.1.3",
+          "SkiaSharp.Views.Blazor": "4.151.1"
+        },
+        "runtime": {
+          "lib/net11.0/Shiny.Blazor.Controls.Office.dll": {
+            "assemblyVersion": "3.1.3.0",
+            "fileVersion": "3.1.3.0",
+            "localPath": "Shiny.Blazor.Controls.Office.dll"
+          }
+        }
+      },
+      "Shiny.Controls.Gantt.Shared/3.1.3": {
+        "runtime": {
+          "lib/net11.0/Shiny.Controls.Gantt.Shared.dll": {
+            "assemblyVersion": "3.1.3.0",
+            "fileVersion": "3.1.3.0",
+            "localPath": "Shiny.Controls.Gantt.Shared.dll"
+          }
+        }
+      },
+      "Shiny.Controls.Gauge.Shared/3.1.3": {
+        "runtime": {
+          "lib/net11.0/Shiny.Controls.Gauge.Shared.dll": {
+            "assemblyVersion": "3.1.3.0",
+            "fileVersion": "3.1.3.0",
+            "localPath": "Shiny.Controls.Gauge.Shared.dll"
+          }
+        }
+      },
+      "Shiny.Controls.Keyboard.Shared/3.1.3": {
+        "runtime": {
+          "lib/net11.0/Shiny.Controls.Keyboard.Shared.dll": {
+            "assemblyVersion": "3.1.3.0",
+            "fileVersion": "3.1.3.0",
+            "localPath": "Shiny.Controls.Keyboard.Shared.dll"
+          }
+        }
+      },
+      "Shiny.Controls.MotionIcons.Shared/3.1.3": {
+        "runtime": {
+          "lib/net11.0/Shiny.Controls.MotionIcons.Shared.dll": {
+            "assemblyVersion": "3.1.3.0",
+            "fileVersion": "3.1.3.0",
+            "localPath": "Shiny.Controls.MotionIcons.Shared.dll"
+          }
+        }
+      },
+      "Shiny.Controls.Office.Shared/3.1.3": {
+        "dependencies": {
+          "DocumentFormat.OpenXml": "3.5.1",
+          "ExcelNumberFormat": "1.1.0"
+        },
+        "runtime": {
+          "lib/net11.0/Shiny.Controls.Office.Shared.dll": {
+            "assemblyVersion": "3.1.3.0",
+            "fileVersion": "3.1.3.0",
+            "localPath": "Shiny.Controls.Office.Shared.dll"
+          }
+        }
+      },
+      "Shiny.Controls.Office.Skia/3.1.3": {
+        "dependencies": {
+          "HarfBuzzSharp": "14.2.1.401",
+          "Shiny.Controls.Office.Shared": "3.1.3",
+          "SkiaSharp": "4.151.1",
+          "SkiaSharp.HarfBuzz": "4.151.1"
+        },
+        "runtime": {
+          "lib/net11.0/Shiny.Controls.Office.Skia.dll": {
+            "assemblyVersion": "3.1.3.0",
+            "fileVersion": "3.1.3.0",
+            "localPath": "Shiny.Controls.Office.Skia.dll"
+          }
+        }
+      },
+      "Shiny.Controls.RangePickers.Shared/3.1.3": {
+        "runtime": {
+          "lib/net11.0/Shiny.Controls.RangePickers.Shared.dll": {
+            "assemblyVersion": "3.1.3.0",
+            "fileVersion": "3.1.3.0",
+            "localPath": "Shiny.Controls.RangePickers.Shared.dll"
+          }
+        }
+      },
+      "SkiaSharp/4.151.1": {
+        "dependencies": {
+          "SkiaSharp.NativeAssets.Win32": "4.151.1",
+          "SkiaSharp.NativeAssets.macOS": "4.151.1"
+        },
+        "runtime": {
+          "lib/net10.0/SkiaSharp.dll": {
+            "assemblyVersion": "4.151.0.0",
+            "fileVersion": "4.151.1.0",
+            "localPath": "SkiaSharp.dll"
+          }
+        }
+      },
+      "SkiaSharp.HarfBuzz/4.151.1": {
+        "dependencies": {
+          "HarfBuzzSharp": "14.2.1.401",
+          "SkiaSharp": "4.151.1"
+        },
+        "runtime": {
+          "lib/net10.0/SkiaSharp.HarfBuzz.dll": {
+            "assemblyVersion": "4.151.0.0",
+            "fileVersion": "4.151.1.0",
+            "localPath": "SkiaSharp.HarfBuzz.dll"
+          }
+        }
+      },
+      "SkiaSharp.NativeAssets.macOS/4.151.1": {
+        "runtimeTargets": {
+          "runtimes/osx/native/libSkiaSharp.dylib": {
+            "rid": "osx",
+            "assetType": "native",
+            "fileVersion": "0.0.0.0",
+            "localPath": "runtimes/osx/native/libSkiaSharp.dylib"
+          }
+        }
+      },
+      "SkiaSharp.NativeAssets.Win32/4.151.1": {
+        "runtimeTargets": {
+          "runtimes/win-arm64/native/libSkiaSharp.dll": {
+            "rid": "win-arm64",
+            "assetType": "native",
+            "fileVersion": "0.0.0.0",
+            "localPath": "runtimes/win-arm64/native/libSkiaSharp.dll"
+          },
+          "runtimes/win-arm64/native/libSkiaSharp.pdb": {
+            "rid": "win-arm64",
+            "assetType": "native",
+            "fileVersion": "0.0.0.0",
+            "localPath": "runtimes/win-arm64/native/libSkiaSharp.pdb"
+          },
+          "runtimes/win-x64/native/libSkiaSharp.dll": {
+            "rid": "win-x64",
+            "assetType": "native",
+            "fileVersion": "0.0.0.0",
+            "localPath": "runtimes/win-x64/native/libSkiaSharp.dll"
+          },
+          "runtimes/win-x64/native/libSkiaSharp.pdb": {
+            "rid": "win-x64",
+            "assetType": "native",
+            "fileVersion": "0.0.0.0",
+            "localPath": "runtimes/win-x64/native/libSkiaSharp.pdb"
+          },
+          "runtimes/win-x86/native/libSkiaSharp.dll": {
+            "rid": "win-x86",
+            "assetType": "native",
+            "fileVersion": "0.0.0.0",
+            "localPath": "runtimes/win-x86/native/libSkiaSharp.dll"
+          },
+          "runtimes/win-x86/native/libSkiaSharp.pdb": {
+            "rid": "win-x86",
+            "assetType": "native",
+            "fileVersion": "0.0.0.0",
+            "localPath": "runtimes/win-x86/native/libSkiaSharp.pdb"
+          }
+        }
+      },
+      "SkiaSharp.Views.Blazor/4.151.1": {
+        "dependencies": {
+          "SkiaSharp": "4.151.1"
+        },
+        "runtime": {
+          "lib/net10.0/SkiaSharp.Views.Blazor.dll": {
+            "assemblyVersion": "4.151.0.0",
+            "fileVersion": "4.151.1.0",
+            "localPath": "SkiaSharp.Views.Blazor.dll"
+          }
+        }
+      },
+      "System.ClientModel/1.17.0": {
+        "dependencies": {
+          "System.Memory.Data": "10.0.10"
+        },
+        "runtime": {
+          "lib/net10.0/System.ClientModel.dll": {
+            "assemblyVersion": "1.17.0.0",
+            "fileVersion": "1.1700.26.55411",
+            "localPath": "System.ClientModel.dll"
+          }
+        }
+      },
+      "System.IO.Packaging/10.0.2": {
+        "runtime": {
+          "lib/net10.0/System.IO.Packaging.dll": {
+            "assemblyVersion": "10.0.0.0",
+            "fileVersion": "10.0.225.61305",
+            "localPath": "System.IO.Packaging.dll"
+          }
+        }
+      },
+      "System.Memory.Data/10.0.10": {
+        "runtime": {
+          "lib/net10.0/System.Memory.Data.dll": {
+            "assemblyVersion": "10.0.0.10",
+            "fileVersion": "10.0.1026.32716",
+            "localPath": "System.Memory.Data.dll"
+          }
+        }
+      },
+      "System.Numerics.Tensors/11.0.0": {
+        "runtime": {
+          "lib/net11.0/System.Numerics.Tensors.dll": {
+            "assemblyVersion": "11.0.0.0",
+            "fileVersion": "11.0.26.53018",
+            "localPath": "System.Numerics.Tensors.dll"
+          }
+        }
+      },
+      "BlazorOffice.Client/1.0.0": {
+        "dependencies": {
+          "HtmlSanitizer": "11.0.75",
+          "Markdig": "1.6.0",
+          "Microsoft.AspNetCore.Components.WebAssembly": "11.0.0",
+          "Shiny.Blazor.Controls.Office": "3.1.3"
+        },
+        "runtime": {
+          "BlazorOffice.Client.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      }
+    }
+  },
+  "libraries": {
+    "BlazorOffice/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "AngleSharp/1.11.0": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-1wEWfvt74q9RNAgWYLC9lfS1rT/CNfFw2rvjLJTaZEKRJ3qf35iTbwjH15VTQDwv48CjekHQIcVbxuD/GSiWcQ==",
+      "path": "anglesharp/1.11.0",
+      "hashPath": "anglesharp.1.11.0.nupkg.sha512"
+    },
+    "AngleSharp.Css/1.6.0": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-/pRwfOYGTSsKrRvoKWvATYQeEwW7gvREqzXQe/wYM2wm3Il4t2U2H9KNAyOIgxNlDbUKpAJUStlMcCDnpmGoZw==",
+      "path": "anglesharp.css/1.6.0",
+      "hashPath": "anglesharp.css.1.6.0.nupkg.sha512"
+    },
+    "DocumentFormat.OpenXml/3.5.1": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-zxdOf5VVCe/uNklbRhj8dVBzQGj3DoqkUuqOp9cAZVuN8mNYDjof1lvSQA2OQNr8Ptc9d7pbA7Azq/ReaI3FpA==",
+      "path": "documentformat.openxml/3.5.1",
+      "hashPath": "documentformat.openxml.3.5.1.nupkg.sha512"
+    },
+    "DocumentFormat.OpenXml.Framework/3.5.1": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-U5txtc3ORno73xQx9Lf2gWzfaSZnZwKHfLkTAslhlew9lxe5XbUiCt0dY1fHeAf8yRqszUAe5i/+xLC9R/Xfsw==",
+      "path": "documentformat.openxml.framework/3.5.1",
+      "hashPath": "documentformat.openxml.framework.3.5.1.nupkg.sha512"
+    },
+    "ExcelNumberFormat/1.1.0": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-R3BVHPs9O+RkExbZYTGT0+9HLbi8ZrNij1Yziyw6znd3J7P3uoIR07uwTLGOogtz1p6+0sna66eBoXu7tBiVQA==",
+      "path": "excelnumberformat/1.1.0",
+      "hashPath": "excelnumberformat.1.1.0.nupkg.sha512"
+    },
+    "Google.Protobuf/3.30.2": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-Y2aOVLIt75yeeEWigg9V9YnjsEm53sADtLGq0gLhwaXpk3iu8tYSoauolyhenagA2sWno2TQ2WujI0HQd6s1Vw==",
+      "path": "google.protobuf/3.30.2",
+      "hashPath": "google.protobuf.3.30.2.nupkg.sha512"
+    },
+    "HarfBuzzSharp/14.2.1.401": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-IhjXv+MtQdVz113o2IhOPItK+nJ1yTPM/+45fmrixyK0OCzHS2aqkfgck7Yi97oi0eQdxqm5b6Oz5u96TwsZaA==",
+      "path": "harfbuzzsharp/14.2.1.401",
+      "hashPath": "harfbuzzsharp.14.2.1.401.nupkg.sha512"
+    },
+    "HarfBuzzSharp.NativeAssets.macOS/14.2.1.401": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-1INaXzo8QPPM22s61ISnWkTtZuFB4nPSstWb1QvVUc6kq32iDBErjojpnXz0AJBmjYWQCp/vYR4Yoq80Ufm2cw==",
+      "path": "harfbuzzsharp.nativeassets.macos/14.2.1.401",
+      "hashPath": "harfbuzzsharp.nativeassets.macos.14.2.1.401.nupkg.sha512"
+    },
+    "HarfBuzzSharp.NativeAssets.Win32/14.2.1.401": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-mPS/E9uise9shzC38XWxxSDPkaxjYHc3gi5oRSMqW+cp3vHDhnj/VdeSXfpVmkCODrgKR9usAACjUuHL0D/5dw==",
+      "path": "harfbuzzsharp.nativeassets.win32/14.2.1.401",
+      "hashPath": "harfbuzzsharp.nativeassets.win32.14.2.1.401.nupkg.sha512"
+    },
+    "HtmlSanitizer/11.0.75": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-SeYCjvABaIzUHJ/hWl0wJjskB79jEEssyBkfBlYb3PIm5YPG7H3GqSHEXWvgJFfrBu9rF05qUnvYi1ANU+7Ojg==",
+      "path": "htmlsanitizer/11.0.75",
+      "hashPath": "htmlsanitizer.11.0.75.nupkg.sha512"
+    },
+    "Markdig/1.6.0": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-rJEpDfPM8wrfXUgkNejjg2bJN9bciy44uVyRwKUI+92CnSmbaLeJTLPYcCdvgM4RFsKrhs8d2H2hO78yZpMl3g==",
+      "path": "markdig/1.6.0",
+      "hashPath": "markdig.1.6.0.nupkg.sha512"
+    },
+    "Microsoft.Agents.AI/1.29.0": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-yjw9Xf126GoETTt8203tPx3CP7H+/Xra7Q02NzWGXRdFF4xtx3RXwlsFE8bZ11ZJyA+pkEXPPnVQVKhFDmdWRw==",
+      "path": "microsoft.agents.ai/1.29.0",
+      "hashPath": "microsoft.agents.ai.1.29.0.nupkg.sha512"
+    },
+    "Microsoft.Agents.AI.Abstractions/1.29.0": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-HClPxhauCjHe9tJFUjtuEmnSIu3Y0aMiYJS4vJGh/6AuvP/yDqsFYhdQO/RjV1Gcz0w9rBoo7xvgD88eBJbXlg==",
+      "path": "microsoft.agents.ai.abstractions/1.29.0",
+      "hashPath": "microsoft.agents.ai.abstractions.1.29.0.nupkg.sha512"
+    },
+    "Microsoft.Agents.AI.OpenAI/1.29.0": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-bfHxXrYYXI/zTbZlRcVMlai2feWXpwCTJMPRf7rzBe+yiG71i4mH9aorHS/HP/CW1MOXEMvPEBop6VgMqjsuBg==",
+      "path": "microsoft.agents.ai.openai/1.29.0",
+      "hashPath": "microsoft.agents.ai.openai.1.29.0.nupkg.sha512"
+    },
+    "Microsoft.AspNetCore.Components.WebAssembly/11.0.0": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-ALx0RdIo5DXIFN/HxSCrcrpSrptaYhBelAMWeh8JJidux3Qjx0Zu+D0bB7XcGgwWk0/UAs7zgzEERNg4WgcgQQ==",
+      "path": "microsoft.aspnetcore.components.webassembly/11.0.0",
+      "hashPath": "microsoft.aspnetcore.components.webassembly.11.0.0.nupkg.sha512"
+    },
+    "Microsoft.AspNetCore.Components.WebAssembly.Server/11.0.0": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-I5CdPhgM4Vywbfa9wxnbnVxWwomxiOx4ZO16qoCOfLCr4cfK7vhl6h9w510tnz7tXsXYewgFoRsV6lz89lTNsQ==",
+      "path": "microsoft.aspnetcore.components.webassembly.server/11.0.0",
+      "hashPath": "microsoft.aspnetcore.components.webassembly.server.11.0.0.nupkg.sha512"
+    },
+    "Microsoft.Extensions.AI/11.0.1": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-MP6zzZzPseaXu0DtZFCkPCWPXLTu7JY28ciyxqSoeDOP5Raf+wJT8+HapyLfXaI7F1CXpyr5PgiCQEE0CeVCqw==",
+      "path": "microsoft.extensions.ai/11.0.1",
+      "hashPath": "microsoft.extensions.ai.11.0.1.nupkg.sha512"
+    },
+    "Microsoft.Extensions.AI.Abstractions/11.0.1": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-pG3n1nHRnVcYuMAiqhDPuKefXTtUGAhAtqhBUKpNsZXYef9Vm51iZhUAVfQ2EzYhechFaA5hCcgQgK18jTzuiw==",
+      "path": "microsoft.extensions.ai.abstractions/11.0.1",
+      "hashPath": "microsoft.extensions.ai.abstractions.11.0.1.nupkg.sha512"
+    },
+    "Microsoft.Extensions.AI.Evaluation/11.0.1": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-VMLKzf4tYR8r+cQcudWH08TRyW9EgLg0fyPGp+LU7SDxelKmEaOurG0n+wgtRio7LaE2cU3n/39BCjDjIdAwzQ==",
+      "path": "microsoft.extensions.ai.evaluation/11.0.1",
+      "hashPath": "microsoft.extensions.ai.evaluation.11.0.1.nupkg.sha512"
+    },
+    "Microsoft.Extensions.AI.OpenAI/11.0.1": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-BPyxzh96v26MfAM61x/5hj1Gt3FbUpqqnRFuKa9j+FIPewNq4qL4zmJzUJv6csyv8nMNX8tdZBKba3H3XK/OBg==",
+      "path": "microsoft.extensions.ai.openai/11.0.1",
+      "hashPath": "microsoft.extensions.ai.openai.11.0.1.nupkg.sha512"
+    },
+    "Microsoft.Extensions.Compliance.Abstractions/11.0.1": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-DUwdXgIxJKH9zBNg/SUBqOX0FpXCq7w80CIzrr0Jcw5tBXS926AtCcidoAsEHq5e/c6KQ8rWhSt7NxFxak8N/Q==",
+      "path": "microsoft.extensions.compliance.abstractions/11.0.1",
+      "hashPath": "microsoft.extensions.compliance.abstractions.11.0.1.nupkg.sha512"
+    },
+    "Microsoft.Extensions.VectorData.Abstractions/11.0.1": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-lPenFckDbo9a6Gz9oKBJGgmVYW0zUCC7gBTSzG3sNiBFgStf4pBDD197FIfDZDuoZo8jWmmHjGEHTZiDLlBgnw==",
+      "path": "microsoft.extensions.vectordata.abstractions/11.0.1",
+      "hashPath": "microsoft.extensions.vectordata.abstractions.11.0.1.nupkg.sha512"
+    },
+    "Microsoft.JSInterop.WebAssembly/11.0.0": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-bleuot+tja5TWg/MyxxBGZRnM9uaovoYDZpGSpsyZ3COlk4Ltc5NZUcGAYuk09C1YU+Qp/F9Hbdn+cOJg/10tQ==",
+      "path": "microsoft.jsinterop.webassembly/11.0.0",
+      "hashPath": "microsoft.jsinterop.webassembly.11.0.0.nupkg.sha512"
+    },
+    "Microsoft.ML.Tokenizers/2.0.0": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-+b8lT4cLLO/sBR2hjvE/qG6qrZG15h7/PBvnIrzTh4xDaAxdHUY6449rC+1pHzQUsBiCHZVbj+VMn+xS0sL7TA==",
+      "path": "microsoft.ml.tokenizers/2.0.0",
+      "hashPath": "microsoft.ml.tokenizers.2.0.0.nupkg.sha512"
+    },
+    "OpenAI/2.15.0": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-04Lvp/guze35OdYsEcQY58SmSCBWCEDCGkiLiTQXDJy5L3d20n7I/zg94ry9hQ5c4dMDF1ASqlxD/IIMy47gFg==",
+      "path": "openai/2.15.0",
+      "hashPath": "openai.2.15.0.nupkg.sha512"
+    },
+    "Shiny.Blazor.Controls/3.1.3": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-usdR6DyT0OkZuTLYiozDcS7qeHD5QW01pgmA1y1Uq+ni0IZn5h2v0wG3kycWcHJjZaYUh77He8WiT2UalYyFdg==",
+      "path": "shiny.blazor.controls/3.1.3",
+      "hashPath": "shiny.blazor.controls.3.1.3.nupkg.sha512"
+    },
+    "Shiny.Blazor.Controls.Office/3.1.3": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-Tn3Lt8V97Zhm6YktOsvcTbxenrFug3z2wrUrqovhUBngmp2MDT5u2vStIj44QTvGvudR/f+6c46BLF9HhXr8kg==",
+      "path": "shiny.blazor.controls.office/3.1.3",
+      "hashPath": "shiny.blazor.controls.office.3.1.3.nupkg.sha512"
+    },
+    "Shiny.Controls.Gantt.Shared/3.1.3": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-gxHJJZrCVbW4QCXMs+JsjXqZOP7dT6d0pRKYRaAZe8CyRKJGyIYw79Ak00vkrSDIjaQvG4CIbSetgoXKSAPmgQ==",
+      "path": "shiny.controls.gantt.shared/3.1.3",
+      "hashPath": "shiny.controls.gantt.shared.3.1.3.nupkg.sha512"
+    },
+    "Shiny.Controls.Gauge.Shared/3.1.3": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-KUZhBReVNBG1J2cAPCpy8a2u9jt7eTfR0V23RMiUDQUcN2/Mjrj1Z/wEf2TBLSm62xXLd+Wz9XIUPlEUq0P8kw==",
+      "path": "shiny.controls.gauge.shared/3.1.3",
+      "hashPath": "shiny.controls.gauge.shared.3.1.3.nupkg.sha512"
+    },
+    "Shiny.Controls.Keyboard.Shared/3.1.3": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-75jxo4pui8y5KD/v00mmBqfQsg2GhHIlfcxhya4X4378zkjVK5r+RDFTXunvXh0EVq6EqumSQNXe7iWs/NMljg==",
+      "path": "shiny.controls.keyboard.shared/3.1.3",
+      "hashPath": "shiny.controls.keyboard.shared.3.1.3.nupkg.sha512"
+    },
+    "Shiny.Controls.MotionIcons.Shared/3.1.3": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-dwEgtbdZ3g9kEEvp62xxX2/+wpbpaz1ONhGh6CAOrBwkAKwkczUNwRMzn1o2zK0DHUSWdUTKihhdTVetWOueBw==",
+      "path": "shiny.controls.motionicons.shared/3.1.3",
+      "hashPath": "shiny.controls.motionicons.shared.3.1.3.nupkg.sha512"
+    },
+    "Shiny.Controls.Office.Shared/3.1.3": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-khovkAWYTSkXPh/iv96VZiFEaurnVTV/tvxsvQgJeJCZaIjslskK1DrXVJ675zxE+jq5bb8KHorPisWcBDs2ew==",
+      "path": "shiny.controls.office.shared/3.1.3",
+      "hashPath": "shiny.controls.office.shared.3.1.3.nupkg.sha512"
+    },
+    "Shiny.Controls.Office.Skia/3.1.3": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-d7jwK9e7vOK/y5rdtsSdZIhjMy2MLzlYx6Y+5YYuA4Rf+z/CSqE4zHBoHYUhZtI3ZsvN4ALVfgpffQ9Ihm8teA==",
+      "path": "shiny.controls.office.skia/3.1.3",
+      "hashPath": "shiny.controls.office.skia.3.1.3.nupkg.sha512"
+    },
+    "Shiny.Controls.RangePickers.Shared/3.1.3": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-LxbZ2SdwqUWpqgWEVCYA/TTOgCzlchV+t3RKpyMYMbHYiwkbltoSqiqfHDk12yvv2WfErLm6ks+eB+9Pk4hwTA==",
+      "path": "shiny.controls.rangepickers.shared/3.1.3",
+      "hashPath": "shiny.controls.rangepickers.shared.3.1.3.nupkg.sha512"
+    },
+    "SkiaSharp/4.151.1": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-FNlVsGZ9to3o9pObVqhIZanHjUGOoPb/Zxk5svCSLMJnKwxPKV7sIJrjs9BpB/jF3j9OdsaMOb4cfwSJbjueSw==",
+      "path": "skiasharp/4.151.1",
+      "hashPath": "skiasharp.4.151.1.nupkg.sha512"
+    },
+    "SkiaSharp.HarfBuzz/4.151.1": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-NwqQbvFBNnAM4RT3gavz2jS0miaYjeJrTG1LlcVamyNFsn6Tb9qSxDKfj4hLVtjSX64gvQCriPPIrg9Z5bQGZQ==",
+      "path": "skiasharp.harfbuzz/4.151.1",
+      "hashPath": "skiasharp.harfbuzz.4.151.1.nupkg.sha512"
+    },
+    "SkiaSharp.NativeAssets.macOS/4.151.1": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-nLXwdhi0oB7pqqNLbSOLX+FIZQOMAU/yFPspzcDTJjTmPbMWyp0JWyeVj8sFJ/cweurEfT0J/lvfgdXX2EFHXA==",
+      "path": "skiasharp.nativeassets.macos/4.151.1",
+      "hashPath": "skiasharp.nativeassets.macos.4.151.1.nupkg.sha512"
+    },
+    "SkiaSharp.NativeAssets.Win32/4.151.1": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-G+nln30ZX2ZuhH+ungf6x/QMXCje38KTS0VTfQeMyeY8uyMBmsZwFz2D30ZxUjZqsVbEIcaC2bsYF65876s4Yg==",
+      "path": "skiasharp.nativeassets.win32/4.151.1",
+      "hashPath": "skiasharp.nativeassets.win32.4.151.1.nupkg.sha512"
+    },
+    "SkiaSharp.Views.Blazor/4.151.1": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-cWoz6IHsjori/ne2rXqiV1QxvDdbhup4imvcF/ybZWl/5VTuz1G1cLjGscTRLcr6tCvhiijKMoVHqi6BbOYrqQ==",
+      "path": "skiasharp.views.blazor/4.151.1",
+      "hashPath": "skiasharp.views.blazor.4.151.1.nupkg.sha512"
+    },
+    "System.ClientModel/1.17.0": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-Qosgq/NjCWa8PgZpPfglyR0D/7NvznGWVrIkKV+bAni/dq/GqiRA2/n3+p5y7Mtk7VXb6SABsc7TEAiJIROr4w==",
+      "path": "system.clientmodel/1.17.0",
+      "hashPath": "system.clientmodel.1.17.0.nupkg.sha512"
+    },
+    "System.IO.Packaging/10.0.2": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-JTpM4z0wpoIHHDvlCU27HsXo+zVnpWib94HXQpzzr+jc/P9NYf4w353AK4MXyGq/grm1mbLi7eXsOsDU8sGmNg==",
+      "path": "system.io.packaging/10.0.2",
+      "hashPath": "system.io.packaging.10.0.2.nupkg.sha512"
+    },
+    "System.Memory.Data/10.0.10": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-roR+5AeOpflUxJQlqSfsZs/Bvi1uw4KBuTkIgF1e8l0RdalG4AUn84+sjJLclEfOV85gAjc8+Pp540qjDE5UIg==",
+      "path": "system.memory.data/10.0.10",
+      "hashPath": "system.memory.data.10.0.10.nupkg.sha512"
+    },
+    "System.Numerics.Tensors/11.0.0": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-thx6y1hMzB6LumB/aLcZoLHWq8wr+dbldk/FiNghyT+4ynxo9u2oCTFfb5iDMDG6hykDXLorXuaf4EPEij2BBg==",
+      "path": "system.numerics.tensors/11.0.0",
+      "hashPath": "system.numerics.tensors.11.0.0.nupkg.sha512"
+    },
+    "BlazorOffice.Client/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    }
+  }
+}

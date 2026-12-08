@@ -1,6 +1,7 @@
 @page "/"
 @page "/word"
 @rendermode @(new InteractiveWebAssemblyRenderMode(prerender: false))
+@using Shiny.Controls.Office.Document
 @inject ILogger<Word> Logger
 @inject IJSRuntime JS
 
@@ -8,6 +9,10 @@
 
 <div class="document-page">
     <div class="document-toolbar">
+        <button class="new-document-button" type="button" @onclick="CreateBlankDocumentAsync">
+            New blank document
+        </button>
+
         <div>
             <label class="open-document-button" for="word-file">
                 Open Word document
@@ -45,6 +50,43 @@
     private DocumentEditorView? editor;
     private string? fileName;
     private string? errorMessage;
+
+    private async Task CreateBlankDocumentAsync()
+    {
+        errorMessage = null;
+
+        if (editor?.Editor?.Document?.IsDirty == true)
+        {
+            try
+            {
+                var confirmed = await JS.InvokeAsync<bool>(
+                    "confirm",
+                    "Start a new blank document? Unsaved changes to the current document will be lost.");
+                if (!confirmed)
+                {
+                    return;
+                }
+            }
+            catch (JSException exception)
+            {
+                errorMessage = "The new document could not be started because the confirmation dialog was unavailable.";
+                Logger.LogError(exception, "Could not confirm replacing the current Word document");
+                return;
+            }
+        }
+
+        try
+        {
+            using var stream = WordTemplates.Create("blank");
+            await editor!.OpenAsync(stream, "Document1.docx");
+            fileName = null;
+        }
+        catch (Exception exception)
+        {
+            errorMessage = $"A new blank document could not be created: {exception.Message}";
+            Logger.LogError(exception, "Failed to create a blank Word document");
+        }
+    }
 
     private async Task OpenDocumentAsync(InputFileChangeEventArgs args)
     {
