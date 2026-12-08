@@ -19,7 +19,6 @@ public class ChatFeatureTests
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["Foundry:ApiUrl"] = "https://example.openai.azure.com/openai/v1",
-                ["Foundry:ApiKey"] = "",
                 ["Foundry:Model"] = ""
             })
             .Build();
@@ -28,9 +27,7 @@ public class ChatFeatureTests
         var exception = await Assert.ThrowsAsync<AgentChatConfigurationException>(
             () => service.GetReplyAsync("Hello", CancellationToken.None));
 
-        Assert.Contains("Foundry:ApiKey", exception.Message);
         Assert.Contains("Foundry:Model", exception.Message);
-        Assert.Contains("Foundry__ApiKey", exception.Message);
         Assert.Contains("Foundry__Model", exception.Message);
     }
 

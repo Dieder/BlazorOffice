@@ -1,8 +1,9 @@
+using Azure.AI.Projects;
+using Azure.Identity;
+using caveman.core;
 using Microsoft.Agents.AI;
 using BlazorOffice.Client;
-using OpenAI;
-using OpenAI.Chat;
-using System.ClientModel;
+using Microsoft.Extensions.AI;
 
 namespace BlazorOffice.Chat;
 
@@ -22,7 +23,6 @@ public sealed class FoundryAgentChatService(IConfiguration configuration) : IAge
         var missingSettings = new[]
         {
             (Name: "Foundry:ApiUrl", Value: configuration["Foundry:ApiUrl"]),
-            (Name: "Foundry:ApiKey", Value: configuration["Foundry:ApiKey"]),
             (Name: "Foundry:Model", Value: configuration["Foundry:Model"])
         }.Where(setting => string.IsNullOrWhiteSpace(setting.Value)).Select(setting => setting.Name).ToArray();
 
@@ -34,6 +34,19 @@ public sealed class FoundryAgentChatService(IConfiguration configuration) : IAge
                 $"(environment variables: {environmentVariables}).");
         }
 
+        var instructionsPath = Path.Combine(AppContext.BaseDirectory, "instructions.md");
+        if (!File.Exists(instructionsPath))
+        {
+            throw new AgentChatConfigurationException(
+                $"Assistant instruction file is missing. Deploy instructions.md to {AppContext.BaseDirectory}.");
+        }
+
+        var instructions = await File.ReadAllTextAsync(instructionsPath, cancellationToken);
+        if (string.IsNullOrWhiteSpace(instructions))
+        {
+            throw new AgentChatConfigurationException("Assistant instruction file instructions.md is empty.");
+        }
+
         var endpoint = configuration["Foundry:ApiUrl"]!;
         if (!Uri.TryCreate(endpoint, UriKind.Absolute, out var endpointUri) ||
             endpointUri.Scheme is not ("https" or "http"))
@@ -41,19 +54,22 @@ public sealed class FoundryAgentChatService(IConfiguration configuration) : IAge
             throw new AgentChatConfigurationException("Foundry:ApiUrl must be an absolute HTTP or HTTPS URL.");
         }
 
-        var client = new OpenAIClient(
-            new ApiKeyCredential(configuration["Foundry:ApiKey"]!),
-            new OpenAIClientOptions { Endpoint = endpointUri });
-        AgentSkillsProvider skills = new(
-            Path.Combine(AppContext.BaseDirectory, "skills"),
-            options: new AgentSkillsProviderOptions { DisableLoadSkillApproval = true });
-        AIAgent agent = client.GetChatClient(configuration["Foundry:Model"]!).AsAIAgent(
+        var skillSource = new CachingAgentSkillsSource(
+            new CompressingAgentSkillsSource(
+                new AgentFileSkillsSource(Path.Combine(AppContext.BaseDirectory, "skills"))));
+        using AgentSkillsProvider skills = new(
+            skillSource,
+            options: new AgentSkillsProviderOptions { DisableLoadSkillApproval = true },
+            ownsSource: true);
+        var projectClient = new AIProjectClient(endpointUri, new AzureCliCredential());
+        AIAgent agent = projectClient.AsAIAgent(
             new ChatClientAgentOptions
             {
                 Name = "WordAssistant",
-                ChatOptions = new()
+                ChatOptions = new ChatOptions
                 {
-                    Instructions = "You are a helpful assistant. Respond clearly and use Markdown when it improves readability."
+                    ModelId = configuration["Foundry:Model"],
+                    Instructions = instructions
                 },
                 AIContextProviders = [skills]
             });
@@ -61,6 +77,138 @@ public sealed class FoundryAgentChatService(IConfiguration configuration) : IAge
         var response = await agent.RunAsync(message, cancellationToken: cancellationToken);
         return response.ToString();
     }
+}
+
+internal sealed class CompressingAgentSkillsSource(AgentSkillsSource innerSource)
+    : DelegatingAgentSkillsSource(innerSource)
+{
+    private readonly CavemanCompressionService _compressor = new CavemanCompressionService().WithCodeProtection(true);
+
+    public override async Task<IList<AgentSkill>> GetSkillsAsync(
+        AgentSkillsSourceContext context,
+        CancellationToken cancellationToken = default)
+    {
+        var skills = await base.GetSkillsAsync(context, cancellationToken);
+        var compressedSkills = new List<AgentSkill>(skills.Count);
+
+        foreach (var skill in skills)
+        {
+            var content = await skill.GetContentAsync(cancellationToken);
+            compressedSkills.Add(new CompressedAgentSkill(
+                skill,
+                await CompressMarkdownAsync(content, cancellationToken)));
+        }
+
+        return compressedSkills;
+    }
+
+    private async Task<string> CompressMarkdownAsync(string content, CancellationToken cancellationToken)
+    {
+        var lines = content.Split('\n');
+        var compressedLines = new List<string>(lines.Length);
+        var inFrontmatter = lines.Length > 0 && lines[0].TrimEnd('\r') == "---";
+        var inCodeFence = false;
+
+        foreach (var line in lines)
+        {
+            var trimmed = line.TrimStart();
+            if (inFrontmatter)
+            {
+                compressedLines.Add(line);
+                if (line.TrimEnd('\r') == "---" && compressedLines.Count > 1)
+                {
+                    inFrontmatter = false;
+                }
+
+                continue;
+            }
+
+            if (trimmed.StartsWith("```", StringComparison.Ordinal) ||
+                trimmed.StartsWith("~~~", StringComparison.Ordinal))
+            {
+                inCodeFence = !inCodeFence;
+                compressedLines.Add(line);
+                continue;
+            }
+
+            if (inCodeFence ||
+                string.IsNullOrWhiteSpace(line) ||
+                trimmed.StartsWith("#", StringComparison.Ordinal) ||
+                IsTableSeparator(trimmed))
+            {
+                compressedLines.Add(line);
+                continue;
+            }
+
+            var prefixLength = GetMarkdownPrefixLength(line);
+            var prefix = line[..prefixLength];
+            var prose = line[prefixLength..];
+            var result = await _compressor.CompressAsync(
+                prose,
+                CavemanCompressionLevel.Syntactic,
+                cancellationToken);
+            compressedLines.Add(prefix + result.CompressedText);
+        }
+
+        return string.Join('\n', compressedLines);
+    }
+
+    private static bool IsTableSeparator(string line) =>
+        line.Length > 0 &&
+        line.Contains('|') &&
+        line.All(character => character is '|' or '-' or ':' or ' ');
+
+    private static int GetMarkdownPrefixLength(string line)
+    {
+        var start = line.Length - line.TrimStart().Length;
+        var index = start;
+
+        if (index >= line.Length)
+        {
+            return 0;
+        }
+
+        if (line[index] is '-' or '*' or '+' or '>')
+        {
+            index++;
+            if (index < line.Length && line[index] == ' ')
+            {
+                return index + 1;
+            }
+        }
+        else
+        {
+            while (index < line.Length && char.IsDigit(line[index]))
+            {
+                index++;
+            }
+
+            if (index > start && index + 1 < line.Length && line[index] == '.' && line[index + 1] == ' ')
+            {
+                return index + 2;
+            }
+        }
+
+        return 0;
+    }
+}
+
+internal sealed class CompressedAgentSkill(AgentSkill innerSkill, string compressedContent) : AgentSkill
+{
+    public override AgentSkillFrontmatter Frontmatter => innerSkill.Frontmatter;
+
+    public override ValueTask<string> GetContentAsync(CancellationToken cancellationToken = default) =>
+        ValueTask.FromResult(compressedContent);
+
+    public override ValueTask<AgentSkillResource?> GetResourceAsync(
+        string name,
+        CancellationToken cancellationToken = default) =>
+        innerSkill.GetResourceAsync(name, cancellationToken);
+
+    public override ValueTask<AgentSkillScript?> GetScriptAsync(
+        string name,
+        CancellationToken cancellationToken = default) =>
+        innerSkill.GetScriptAsync(name, cancellationToken);
 }
 
 public sealed class ChatApi
