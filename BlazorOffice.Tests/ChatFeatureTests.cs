@@ -1,10 +1,14 @@
 using System.Text.Json;
+using Azure.Core;
+using Azure.Identity;
 using BlazorOffice.Chat;
 using BlazorOffice.Client;
 using BlazorOffice.Client.Components;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
@@ -22,13 +26,63 @@ public class ChatFeatureTests
                 ["Foundry:Model"] = ""
             })
             .Build();
-        var service = new FoundryAgentChatService(configuration);
+        var service = new FoundryAgentChatService(configuration, CreateHostEnvironment("Development"));
 
         var exception = await Assert.ThrowsAsync<AgentChatConfigurationException>(
             () => service.GetReplyAsync("Hello", CancellationToken.None));
 
         Assert.Contains("Foundry:Model", exception.Message);
         Assert.Contains("Foundry__Model", exception.Message);
+    }
+
+    [Fact]
+    public void FoundryChatServiceResolvesFromHostDependencyInjection()
+    {
+        using var serviceProvider = new ServiceCollection()
+            .AddSingleton<IConfiguration>(new ConfigurationBuilder().Build())
+            .AddSingleton<IHostEnvironment>(CreateHostEnvironment("Development"))
+            .AddSingleton<IAgentChatService, FoundryAgentChatService>()
+            .BuildServiceProvider();
+
+        Assert.IsType<FoundryAgentChatService>(serviceProvider.GetRequiredService<IAgentChatService>());
+    }
+
+    [Theory]
+    [InlineData("Development", "Azure developer credential")]
+    [InlineData("Production", "Managed identity")]
+    public async Task UnavailableCredentialsReturnActionableConfigurationErrors(
+        string environmentName,
+        string expectedMessage)
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Foundry:ApiUrl"] = "https://example.openai.azure.com/api/projects/test",
+                ["Foundry:Model"] = "test-model"
+            })
+            .Build();
+        var environment = CreateHostEnvironment(environmentName);
+        IHostEnvironment? environmentReceivedByCredentialFactory = null;
+        var service = new FoundryAgentChatService(
+            configuration,
+            environment,
+            credentialEnvironment =>
+            {
+                environmentReceivedByCredentialFactory = credentialEnvironment;
+                return new UnavailableTokenCredential();
+            });
+
+        var (statusCode, error) = await ExecuteAsync(
+            await ChatApi.HandleAsync(
+                new ChatRequest("Hello"),
+                service,
+                NullLogger<ChatApi>.Instance,
+                CancellationToken.None));
+
+        Assert.Equal(StatusCodes.Status503ServiceUnavailable, statusCode);
+        Assert.Contains(expectedMessage, error, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("private token detail", error);
+        Assert.Same(environment, environmentReceivedByCredentialFactory);
     }
 
     [Theory]
@@ -65,14 +119,14 @@ public class ChatFeatureTests
     {
         var service = new FakeAgentChatService
         {
-            Exception = new AgentChatConfigurationException("Set Foundry:ApiKey and Foundry:Model.")
+            Exception = new AgentChatConfigurationException("Set Foundry:ApiUrl and Foundry:Model.")
         };
 
         var (statusCode, error) = await ExecuteAsync(
             await ChatApi.HandleAsync(new ChatRequest("Hello"), service, NullLogger<ChatApi>.Instance, CancellationToken.None));
 
         Assert.Equal(StatusCodes.Status503ServiceUnavailable, statusCode);
-        Assert.Contains("Foundry:ApiKey", error);
+        Assert.Contains("Foundry:ApiUrl", error);
     }
 
     [Fact]
@@ -103,8 +157,10 @@ public class ChatFeatureTests
 
     private static async Task<(int StatusCode, string Body)> ExecuteAsync(IResult result)
     {
-        var context = new DefaultHttpContext();
-        context.RequestServices = new ServiceCollection().AddLogging().BuildServiceProvider();
+        var context = new DefaultHttpContext
+        {
+            RequestServices = new ServiceCollection().AddLogging().BuildServiceProvider()
+        };
         await using var body = new MemoryStream();
         context.Response.Body = body;
 
@@ -112,6 +168,34 @@ public class ChatFeatureTests
         body.Position = 0;
         using var reader = new StreamReader(body);
         return (context.Response.StatusCode, await reader.ReadToEndAsync());
+    }
+
+    private static IHostEnvironment CreateHostEnvironment(string environmentName) =>
+        new TestHostEnvironment
+        {
+            EnvironmentName = environmentName,
+            ApplicationName = nameof(ChatFeatureTests),
+            ContentRootPath = AppContext.BaseDirectory,
+            ContentRootFileProvider = new NullFileProvider()
+        };
+
+    private sealed class TestHostEnvironment : IHostEnvironment
+    {
+        public string EnvironmentName { get; set; } = string.Empty;
+        public string ApplicationName { get; set; } = string.Empty;
+        public string ContentRootPath { get; set; } = string.Empty;
+        public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
+    }
+
+    private sealed class UnavailableTokenCredential : TokenCredential
+    {
+        public override AccessToken GetToken(TokenRequestContext requestContext, CancellationToken cancellationToken) =>
+            throw new CredentialUnavailableException("private token detail");
+
+        public override ValueTask<AccessToken> GetTokenAsync(
+            TokenRequestContext requestContext,
+            CancellationToken cancellationToken) =>
+            ValueTask.FromException<AccessToken>(new CredentialUnavailableException("private token detail"));
     }
 
     private sealed class FakeAgentChatService : IAgentChatService

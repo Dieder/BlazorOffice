@@ -58,6 +58,11 @@ main {
         top: 0;
     }
 
+    .sidebar.collapsed {
+        width: 4rem;
+        flex: 0 0 4rem;
+    }
+
     .top-row {
         position: sticky;
         top: 0;

@@ -1,9 +1,11 @@
 using Azure.AI.Projects;
+using Azure.Core;
 using Azure.Identity;
 using caveman.core;
 using Microsoft.Agents.AI;
 using BlazorOffice.Client;
 using ChatOptions = Microsoft.Extensions.AI.ChatOptions;
+using Microsoft.Extensions.Hosting;
 
 namespace BlazorOffice.Chat;
 
@@ -16,7 +18,10 @@ public sealed class AgentChatConfigurationException(string message) : Exception(
 {
 }
 
-public sealed class FoundryAgentChatService(IConfiguration configuration) : IAgentChatService
+public sealed class FoundryAgentChatService(
+    IConfiguration configuration,
+    IHostEnvironment hostEnvironment,
+    Func<IHostEnvironment, TokenCredential>? credentialFactory = null) : IAgentChatService
 {
     public async Task<string> GetReplyAsync(string message, CancellationToken cancellationToken)
     {
@@ -61,22 +66,38 @@ public sealed class FoundryAgentChatService(IConfiguration configuration) : IAge
             skillSource,
             options: new AgentSkillsProviderOptions { DisableLoadSkillApproval = true },
             ownsSource: true);
-        var projectClient = new AIProjectClient(endpointUri, new AzureCliCredential());
-        AIAgent agent = projectClient.AsAIAgent(
-            new ChatClientAgentOptions
-            {
-                Name = "WordAssistant",
-                ChatOptions = new ChatOptions
+        try
+        {
+            var credential = (credentialFactory ?? CreateCredential)(hostEnvironment);
+            var projectClient = new AIProjectClient(endpointUri, credential);
+            AIAgent agent = projectClient.AsAIAgent(
+                new ChatClientAgentOptions
                 {
-                    ModelId = configuration["Foundry:Model"],
-                    Instructions = instructions
-                },
-                AIContextProviders = [skills]
-            });
+                    Name = "WordAssistant",
+                    ChatOptions = new ChatOptions
+                    {
+                        ModelId = configuration["Foundry:Model"],
+                        Instructions = instructions
+                    },
+                    AIContextProviders = [skills]
+                });
 
-        var response = await agent.RunAsync(message, cancellationToken: cancellationToken);
-        return response.ToString();
+            var response = await agent.RunAsync(message, cancellationToken: cancellationToken);
+            return response.ToString();
+        }
+        catch (CredentialUnavailableException)
+        {
+            throw new AgentChatConfigurationException(
+                hostEnvironment.IsDevelopment()
+                    ? "No supported Azure developer credential is available. Sign in with Azure CLI, Visual Studio, VS Code, or Azure PowerShell, then retry."
+                    : "Managed identity is unavailable. Enable a managed identity for this application and grant it access to the Foundry project.");
+        }
     }
+
+    private static TokenCredential CreateCredential(IHostEnvironment environment) =>
+        environment.IsDevelopment()
+            ? new DefaultAzureCredential()
+            : new ManagedIdentityCredential(ManagedIdentityId.SystemAssigned);
 }
 
 internal sealed class CompressingAgentSkillsSource(AgentSkillsSource innerSource)

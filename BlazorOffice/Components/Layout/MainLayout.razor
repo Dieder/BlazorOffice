@@ -1,8 +1,8 @@
 ﻿@inherits LayoutComponentBase
 
 <div class="page">
-    <div class="sidebar">
-        <NavMenu />
+    <div class="sidebar @(navigation.IsCollapsed ? "collapsed" : null)">
+        <NavMenu IsCollapsed="navigation.IsCollapsed" ToggleRequested="ToggleNavigation" />
     </div>
 
     <main>
@@ -21,3 +21,12 @@
     <a href="." class="reload">Reload</a>
     <span class="dismiss">🗙</span>
 </div>
+
+@code {
+    private readonly NavigationMenuState navigation = new();
+
+    private void ToggleNavigation()
+    {
+        navigation.Toggle();
+    }
+}
