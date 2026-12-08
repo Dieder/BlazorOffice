@@ -3,7 +3,7 @@ using Azure.Identity;
 using caveman.core;
 using Microsoft.Agents.AI;
 using BlazorOffice.Client;
-using Microsoft.Extensions.AI;
+using ChatOptions = Microsoft.Extensions.AI.ChatOptions;
 
 namespace BlazorOffice.Chat;
 
