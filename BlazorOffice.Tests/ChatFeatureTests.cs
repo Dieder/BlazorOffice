@@ -63,7 +63,7 @@ public class ChatFeatureTests
             .Build();
         var environment = CreateHostEnvironment(environmentName);
         IHostEnvironment? environmentReceivedByCredentialFactory = null;
-        var service = new FoundryAgentChatService(
+        using var service = new FoundryAgentChatService(
             configuration,
             environment,
             credentialEnvironment =>
@@ -71,6 +71,7 @@ public class ChatFeatureTests
                 environmentReceivedByCredentialFactory = credentialEnvironment;
                 return new UnavailableTokenCredential();
             });
+        Assert.Same(service.GetAgent(), service.GetAgent());
 
         var (statusCode, error) = await ExecuteAsync(
             await ChatApi.HandleAsync(

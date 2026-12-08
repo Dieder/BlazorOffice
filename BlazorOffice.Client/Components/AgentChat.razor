@@ -1,117 +1,68 @@
-@using System.Net.Http.Json
-@inject HttpClient Http
+@using Microsoft.AspNetCore.Components.AI
+@using Microsoft.Extensions.AI
+@inject IChatClient ChatClient
 @inject IJSRuntime JS
+@implements IDisposable
 
 <section class="agent-chat" aria-labelledby="agent-chat-title">
-    <header class="agent-chat-header">
-        <h2 id="agent-chat-title">AI assistant</h2>
-        <p>Ask a question about your document or writing.</p>
-    </header>
-
-    <div class="agent-chat-messages" role="log" aria-live="polite" aria-relevant="additions">
-        @if (turns.Count == 0 && !isSending)
-        {
-            <p class="agent-chat-empty">Your conversation will appear here.</p>
-        }
-
-        @foreach (var turn in turns)
-        {
-            <article class="agent-chat-turn">
-                <h3>You</h3>
-                <p class="agent-chat-prompt">@turn.Prompt</p>
-                <h3>Assistant</h3>
-                <div class="agent-chat-markdown">@((MarkupString)MarkdownRenderer.ToHtml(turn.Reply))</div>
-                <button class="agent-chat-copy" type="button" @onclick="() => CopyReplyAsync(turn.Reply)">
-                    @(copiedReply == turn.Reply ? "Copied" : "Copy response")
+    <ChatPage @key="agentVersion"
+              Agent="agent"
+              Placeholder="Ask about your document or writing…">
+        <Header>
+            <header class="agent-chat-header">
+                <div>
+                    <h2 id="agent-chat-title">AI assistant</h2>
+                    <p>Ask a question about your document or writing.</p>
+                </div>
+                <button class="agent-chat-new" type="button" @onclick="StartNewChat">
+                    New chat
                 </button>
-            </article>
-        }
-
-        @if (isSending)
-        {
-            <p class="agent-chat-status" role="status">Assistant is responding…</p>
-        }
-    </div>
+            </header>
+        </Header>
+        <WelcomeContent>
+            <p class="agent-chat-welcome">Start a conversation about your document or ask for help with writing.</p>
+        </WelcomeContent>
+        <MessageListContent>
+            <BlockRenderer TBlock="RichContentBlock"
+                           When="@(block => block.Role == ChatRole.Assistant)"
+                           Context="block">
+                <div class="agent-chat-markdown">@((MarkupString)MarkdownRenderer.ToHtml(block.RawText))</div>
+                @if (!string.IsNullOrWhiteSpace(block.RawText))
+                {
+                    <button class="agent-chat-copy"
+                            type="button"
+                            @onclick="() => CopyReplyAsync(block.RawText)">
+                        @(copiedReply == block.RawText ? "Copied" : "Copy response")
+                    </button>
+                }
+            </BlockRenderer>
+        </MessageListContent>
+    </ChatPage>
 
     @if (!string.IsNullOrWhiteSpace(errorMessage))
     {
         <p class="agent-chat-error" role="alert">@errorMessage</p>
     }
-
-    <form class="agent-chat-form" @onsubmit="SendAsync" @onsubmit:preventDefault>
-        <label for="agent-chat-message">Message</label>
-        <textarea id="agent-chat-message"
-                  @bind="message"
-                  @bind:event="oninput"
-                  maxlength="4000"
-                  rows="3"
-                  disabled="@isSending"
-                  placeholder="Type a message…"></textarea>
-        <div class="agent-chat-form-footer">
-            <span>@message.Length / 4000</span>
-            <button type="submit" disabled="@(!AgentChatState.CanSend(message, isSending))">
-                @(isSending ? "Sending…" : "Send")
-            </button>
-        </div>
-    </form>
 </section>
 
 @code {
-    private const int MaximumMessageLength = 4000;
-    private readonly List<ChatTurn> turns = [];
-    private string message = string.Empty;
-    private string? errorMessage;
+    private UIAgent agent = default!;
+    private int agentVersion;
     private string? copiedReply;
-    private bool isSending;
+    private string? errorMessage;
 
-    private async Task SendAsync()
+    protected override void OnInitialized()
     {
-        var prompt = message.Trim();
-        if (prompt.Length == 0 || isSending)
-        {
-            return;
-        }
+        agent = new UIAgent(ChatClient);
+    }
 
-        if (prompt.Length > MaximumMessageLength)
-        {
-            errorMessage = $"Messages must be {MaximumMessageLength:N0} characters or fewer.";
-            return;
-        }
-
-        isSending = true;
+    private void StartNewChat()
+    {
+        agent.Dispose();
+        agent = new UIAgent(ChatClient);
+        agentVersion++;
+        copiedReply = null;
         errorMessage = null;
-        message = string.Empty;
-
-        try
-        {
-            using var response = await Http.PostAsJsonAsync("/api/chat", new ChatRequest(prompt));
-            if (!response.IsSuccessStatusCode)
-            {
-                var error = await response.Content.ReadFromJsonAsync<ChatError>();
-                errorMessage = error?.Error ?? "The assistant could not complete your request.";
-                message = prompt;
-                return;
-            }
-
-            var result = await response.Content.ReadFromJsonAsync<ChatResponse>();
-            if (string.IsNullOrWhiteSpace(result?.Reply))
-            {
-                errorMessage = "The assistant returned an empty response.";
-                message = prompt;
-                return;
-            }
-
-            turns.Add(new ChatTurn(prompt, result.Reply));
-        }
-        catch (HttpRequestException)
-        {
-            errorMessage = "The assistant service could not be reached.";
-            message = prompt;
-        }
-        finally
-        {
-            isSending = false;
-        }
     }
 
     private async Task CopyReplyAsync(string reply)
@@ -128,5 +79,5 @@
         }
     }
 
-    private sealed record ChatTurn(string Prompt, string Reply);
+    public void Dispose() => agent.Dispose();
 }

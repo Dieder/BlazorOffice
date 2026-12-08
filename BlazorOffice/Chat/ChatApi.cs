@@ -21,9 +21,41 @@ public sealed class AgentChatConfigurationException(string message) : Exception(
 public sealed class FoundryAgentChatService(
     IConfiguration configuration,
     IHostEnvironment hostEnvironment,
-    Func<IHostEnvironment, TokenCredential>? credentialFactory = null) : IAgentChatService
+    Func<IHostEnvironment, TokenCredential>? credentialFactory = null) : IAgentChatService, IDisposable
 {
+    private readonly object agentLock = new();
+    private AIAgent? agent;
+    private AgentSkillsProvider? skills;
+
+    public AIAgent GetAgent()
+    {
+        lock (agentLock)
+        {
+            try
+            {
+                return agent ??= CreateAgent();
+            }
+            catch (CredentialUnavailableException)
+            {
+                throw new AgentChatConfigurationException(GetCredentialUnavailableMessage());
+            }
+        }
+    }
+
     public async Task<string> GetReplyAsync(string message, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var response = await GetAgent().RunAsync(message, cancellationToken: cancellationToken);
+            return response.ToString();
+        }
+        catch (CredentialUnavailableException)
+        {
+            throw new AgentChatConfigurationException(GetCredentialUnavailableMessage());
+        }
+    }
+
+    private AIAgent CreateAgent()
     {
         var missingSettings = new[]
         {
@@ -46,7 +78,7 @@ public sealed class FoundryAgentChatService(
                 $"Assistant instruction file is missing. Deploy instructions.md to {AppContext.BaseDirectory}.");
         }
 
-        var instructions = await File.ReadAllTextAsync(instructionsPath, cancellationToken);
+        var instructions = File.ReadAllText(instructionsPath);
         if (string.IsNullOrWhiteSpace(instructions))
         {
             throw new AgentChatConfigurationException("Assistant instruction file instructions.md is empty.");
@@ -62,15 +94,18 @@ public sealed class FoundryAgentChatService(
         var skillSource = new CachingAgentSkillsSource(
             new CompressingAgentSkillsSource(
                 new AgentFileSkillsSource(Path.Combine(AppContext.BaseDirectory, "skills"))));
-        using AgentSkillsProvider skills = new(
+        var createdSkills = new AgentSkillsProvider(
             skillSource,
             options: new AgentSkillsProviderOptions { DisableLoadSkillApproval = true },
             ownsSource: true);
+
         try
         {
-            var credential = (credentialFactory ?? CreateCredential)(hostEnvironment);
+            var credential = new SanitizingTokenCredential(
+                (credentialFactory ?? CreateCredential)(hostEnvironment),
+                GetCredentialUnavailableMessage());
             var projectClient = new AIProjectClient(endpointUri, credential);
-            AIAgent agent = projectClient.AsAIAgent(
+            var createdAgent = projectClient.AsAIAgent(
                 new ChatClientAgentOptions
                 {
                     Name = "WordAssistant",
@@ -79,25 +114,67 @@ public sealed class FoundryAgentChatService(
                         ModelId = configuration["Foundry:Model"],
                         Instructions = instructions
                     },
-                    AIContextProviders = [skills]
+                    AIContextProviders = [createdSkills]
                 });
 
-            var response = await agent.RunAsync(message, cancellationToken: cancellationToken);
-            return response.ToString();
+            skills = createdSkills;
+            return createdAgent;
         }
-        catch (CredentialUnavailableException)
+        catch
         {
-            throw new AgentChatConfigurationException(
-                hostEnvironment.IsDevelopment()
-                    ? "No supported Azure developer credential is available. Sign in with Azure CLI, Visual Studio, VS Code, or Azure PowerShell, then retry."
-                    : "Managed identity is unavailable. Enable a managed identity for this application and grant it access to the Foundry project.");
+            createdSkills.Dispose();
+            throw;
         }
     }
+
+    public void Dispose()
+    {
+        lock (agentLock)
+        {
+            skills?.Dispose();
+            skills = null;
+            agent = null;
+        }
+    }
+
+    private string GetCredentialUnavailableMessage() =>
+        hostEnvironment.IsDevelopment()
+            ? "No supported Azure developer credential is available. Sign in with Azure CLI, Visual Studio, VS Code, or Azure PowerShell, then retry."
+            : "Managed identity is unavailable. Enable a managed identity for this application and grant it access to the Foundry project.";
 
     private static TokenCredential CreateCredential(IHostEnvironment environment) =>
         environment.IsDevelopment()
             ? new DefaultAzureCredential()
             : new ManagedIdentityCredential(ManagedIdentityId.SystemAssigned);
+
+    private sealed class SanitizingTokenCredential(TokenCredential inner, string message) : TokenCredential
+    {
+        public override AccessToken GetToken(TokenRequestContext requestContext, CancellationToken cancellationToken)
+        {
+            try
+            {
+                return inner.GetToken(requestContext, cancellationToken);
+            }
+            catch (CredentialUnavailableException)
+            {
+                throw new CredentialUnavailableException(message);
+            }
+        }
+
+        public override async ValueTask<AccessToken> GetTokenAsync(
+            TokenRequestContext requestContext,
+            CancellationToken cancellationToken)
+        {
+            try
+            {
+                return await inner.GetTokenAsync(requestContext, cancellationToken);
+            }
+            catch (CredentialUnavailableException)
+            {
+                throw new CredentialUnavailableException(message);
+            }
+        }
+    }
 }
 
 internal sealed class CompressingAgentSkillsSource(AgentSkillsSource innerSource)
