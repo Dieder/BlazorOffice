@@ -49,7 +49,7 @@
                   placeholder="Type a message…"></textarea>
         <div class="agent-chat-form-footer">
             <span>@message.Length / 4000</span>
-            <button type="submit" disabled="@isSending || string.IsNullOrWhiteSpace(message)">
+            <button type="submit" disabled="@(!AgentChatState.CanSend(message, isSending))">
                 @(isSending ? "Sending…" : "Send")
             </button>
         </div>

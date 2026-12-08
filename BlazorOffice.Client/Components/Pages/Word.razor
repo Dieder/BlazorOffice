@@ -9,6 +9,14 @@
 
 <div class="document-page">
     <div class="document-toolbar">
+        <button class="toggle-editor-button"
+                type="button"
+                aria-controls="document-editor-panel"
+                aria-expanded="@(!isEditorCollapsed)"
+                @onclick="ToggleEditor">
+            @(isEditorCollapsed ? "Show document editor" : "Hide document editor")
+        </button>
+
         <button class="new-document-button" type="button" @onclick="CreateBlankDocumentAsync">
             New blank document
         </button>
@@ -34,12 +42,14 @@
         <div class="document-error" role="alert">@errorMessage</div>
     }
 
-    <div class="word-workspace">
-        <div class="document-editor">
-            <DocumentEditorView @ref="editor"
-                                AllowFileDrop="true"
-                                DocumentName="Document1"
-                                UserName="Blazor Office" />
+    <div class="word-workspace @(isEditorCollapsed ? "editor-collapsed" : null)">
+        <div class="document-editor-panel" id="document-editor-panel" hidden="@isEditorCollapsed">
+            <div class="document-editor">
+                <DocumentEditorView @ref="editor"
+                                    AllowFileDrop="true"
+                                    DocumentName="Document1"
+                                    UserName="Blazor Office" />
+            </div>
         </div>
 
         <AgentChat />
@@ -50,6 +60,12 @@
     private DocumentEditorView? editor;
     private string? fileName;
     private string? errorMessage;
+    private bool isEditorCollapsed;
+
+    private void ToggleEditor()
+    {
+        isEditorCollapsed = !isEditorCollapsed;
+    }
 
     private async Task CreateBlankDocumentAsync()
     {
