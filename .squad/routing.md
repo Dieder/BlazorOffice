@@ -6,6 +6,11 @@ How to decide who handles what.
 
 | Work Type | Route To | Examples |
 |-----------|----------|----------|
+| Blazor UI and components | Frontend | Pages, interactive components, styling, accessibility |
+| Agent Framework and service integration | Backend | Microsoft Agent Framework, service and API integration |
+| Architecture and cross-cutting decisions | Lead | System design, technical trade-offs, code review |
+| Tests and quality | Tester | Automated tests, regression coverage, edge cases |
+| Security review | Security | Threat modeling, security-sensitive changes |
 
 Preset installation adds concrete routes for the configured team. Add or edit rows
 here only when their agent names also exist in the casting registry.

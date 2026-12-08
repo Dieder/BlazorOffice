@@ -29,11 +29,15 @@
         <div class="document-error" role="alert">@errorMessage</div>
     }
 
-    <div class="document-editor">
-        <DocumentEditorView @ref="editor"
-                            AllowFileDrop="true"
-                            DocumentName="Document1"
-                            UserName="Blazor Office" />
+    <div class="word-workspace">
+        <div class="document-editor">
+            <DocumentEditorView @ref="editor"
+                                AllowFileDrop="true"
+                                DocumentName="Document1"
+                                UserName="Blazor Office" />
+        </div>
+
+        <AgentChat />
     </div>
 </div>
 

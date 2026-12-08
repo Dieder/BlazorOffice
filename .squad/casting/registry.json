@@ -1,8 +1,14 @@
 {
   "schema": "squad-agent-provenance/v1",
   "schema_version": 1,
-  "revision": 1,
-  "generated_at": "1970-01-01T00:00:00.000Z",
-  "agents": {},
+  "revision": 2,
+  "generated_at": "2026-12-08T22:53:28.914+01:00",
+  "agents": {
+    "lead": {"display_name": "Lead", "persistent_name": "Lead", "role": "Lead / Architect", "universe": "descriptive", "created_at": "2026-12-08T22:53:28.914+01:00", "updated_at": "2026-12-08T22:53:28.914+01:00", "legacy_named": false, "status": "active"},
+    "frontend": {"display_name": "Frontend", "persistent_name": "Frontend", "role": "Frontend Developer", "universe": "descriptive", "created_at": "2026-12-08T22:53:28.914+01:00", "updated_at": "2026-12-08T22:53:28.914+01:00", "legacy_named": false, "status": "active"},
+    "backend": {"display_name": "Backend", "persistent_name": "Backend", "role": "Backend Developer", "universe": "descriptive", "created_at": "2026-12-08T22:53:28.914+01:00", "updated_at": "2026-12-08T22:53:28.914+01:00", "legacy_named": false, "status": "active"},
+    "tester": {"display_name": "Tester", "persistent_name": "Tester", "role": "Test Engineer", "universe": "descriptive", "created_at": "2026-12-08T22:53:28.914+01:00", "updated_at": "2026-12-08T22:53:28.914+01:00", "legacy_named": false, "status": "active"},
+    "security": {"display_name": "Security", "persistent_name": "Security", "role": "Security Engineer", "universe": "descriptive", "created_at": "2026-12-08T22:53:28.914+01:00", "updated_at": "2026-12-08T22:53:28.914+01:00", "legacy_named": false, "status": "active"}
+  },
   "transaction_id": "52bf5152-a1c2-4b0f-8458-10ffa84099ae"
 }

@@ -11,6 +11,7 @@
   <ItemGroup>
     <ProjectReference Include="..\BlazorOffice.Client\BlazorOffice.Client.csproj" />
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" Version="11.0.0" />
+    <PackageReference Include="Microsoft.Agents.AI.OpenAI" Version="1.29.0" />
   </ItemGroup>
 
 </Project>

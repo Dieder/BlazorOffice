@@ -1,6 +1,14 @@
 {
-  "universe_usage_history": [],
-  "assignment_cast_snapshots": {},
+  "universe_usage_history": [
+    {"universe": "descriptive", "assignment_id": "blazoroffice-initial-20261208", "used_at": "2026-12-08T22:53:28.914+01:00"}
+  ],
+  "assignment_cast_snapshots": {
+    "blazoroffice-initial-20261208": {
+      "universe": "descriptive",
+      "agents": {"lead": "Lead", "frontend": "Frontend", "backend": "Backend", "tester": "Tester", "security": "Security"},
+      "created_at": "2026-12-08T22:53:28.914+01:00"
+    }
+  },
   "transaction_id": "52bf5152-a1c2-4b0f-8458-10ffa84099ae",
-  "registry_revision": 1
+  "registry_revision": 2
 }

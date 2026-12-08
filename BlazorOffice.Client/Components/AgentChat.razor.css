@@ -1,0 +1,144 @@
+.agent-chat {
+    display: flex;
+    flex-direction: column;
+    min-height: 520px;
+    max-height: calc(100vh - 11rem);
+    border: 1px solid #d5d9de;
+    border-radius: 0.5rem;
+    background: #fff;
+    color: #24292f;
+}
+
+.agent-chat-header {
+    padding: 1rem 1rem 0.75rem;
+    border-bottom: 1px solid #e5e7eb;
+}
+
+.agent-chat-header h2 {
+    margin: 0;
+    font-size: 1.15rem;
+}
+
+.agent-chat-header p {
+    margin: 0.35rem 0 0;
+    color: #59636e;
+    font-size: 0.875rem;
+}
+
+.agent-chat-messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 1rem;
+}
+
+.agent-chat-empty,
+.agent-chat-status {
+    color: #59636e;
+}
+
+.agent-chat-turn + .agent-chat-turn {
+    margin-top: 1.25rem;
+    padding-top: 1rem;
+    border-top: 1px solid #e5e7eb;
+}
+
+.agent-chat-turn h3 {
+    margin: 0.75rem 0 0.25rem;
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
+.agent-chat-turn h3:first-child {
+    margin-top: 0;
+}
+
+.agent-chat-prompt {
+    margin: 0;
+    white-space: pre-wrap;
+}
+
+.agent-chat-markdown :deep(pre) {
+    overflow-x: auto;
+    padding: 0.75rem;
+    border-radius: 0.35rem;
+    background: #f3f4f6;
+}
+
+.agent-chat-markdown :deep(code) {
+    font-family: Consolas, monospace;
+}
+
+.agent-chat-markdown :deep(blockquote) {
+    margin: 0.5rem 0;
+    padding-left: 0.75rem;
+    border-left: 3px solid #9aa4af;
+    color: #59636e;
+}
+
+.agent-chat-markdown :deep(p:last-child) {
+    margin-bottom: 0;
+}
+
+.agent-chat-copy {
+    margin-top: 0.75rem;
+    padding: 0.3rem 0.55rem;
+    border: 1px solid #9aa4af;
+    border-radius: 0.3rem;
+    background: #fff;
+    color: #24292f;
+    cursor: pointer;
+    font-size: 0.8rem;
+}
+
+.agent-chat-form {
+    padding: 1rem;
+    border-top: 1px solid #e5e7eb;
+}
+
+.agent-chat-form label {
+    display: block;
+    margin-bottom: 0.35rem;
+    font-weight: 600;
+}
+
+.agent-chat-form textarea {
+    width: 100%;
+    resize: vertical;
+    padding: 0.6rem;
+    border: 1px solid #9aa4af;
+    border-radius: 0.35rem;
+    font: inherit;
+}
+
+.agent-chat-form-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 0.5rem;
+    color: #59636e;
+    font-size: 0.8rem;
+}
+
+.agent-chat-form-footer button {
+    padding: 0.45rem 0.85rem;
+    border: 0;
+    border-radius: 0.35rem;
+    background: #185abd;
+    color: #fff;
+    cursor: pointer;
+    font: inherit;
+    font-weight: 600;
+}
+
+.agent-chat-form-footer button:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+}
+
+.agent-chat-error {
+    margin: 0;
+    padding: 0.7rem 1rem;
+    background: #fff1f1;
+    color: #9e2020;
+}
