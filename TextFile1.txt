@@ -1,0 +1,11 @@
+
+---content.js:2 [Violation] Permissions policy violation: unload is not allowed in this document.
+(anonymous) @ content.js:2
+content.js:2 [Violation] Permissions policy violation: unload is not allowed in this document.
+(anonymous) @ content.js:2
+browserLink:4 [Violation] Permissions policy violation: unload is not allowed in this document.
+add @ browserLink:4saved
+Microsoft.NET.Sdk.WebAssembly.HotReload.BrowserTools.tchfgznwy8.js:560 WebSocket connection to 'wss://localhost:7100/_framework/dotnet-browser-tools/connect' failed: Error during WebSocket handshake: Unexpected response code: 500
+(anonymous) @ Microsoft.NET.Sdk.WebAssembly.HotReload.BrowserTools.tchfgznwy8.js:560
+'wss://localhost:7100/_framework/dotnet-browser-tools/connect' failed: Error during WebSocket handshake: Unexpected response code: 500
+(anonymous)	@	Microsoft.NET.Sdk.We…s.tchfgznwy8.js:560

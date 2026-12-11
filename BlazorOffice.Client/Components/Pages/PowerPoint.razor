@@ -1,0 +1,93 @@
+@page "/powerpoint"
+@rendermode @(new InteractiveWebAssemblyRenderMode(prerender: false))
+@using Shiny.Controls.Office.Presentation
+@inject ILogger<PowerPoint> Logger
+
+<PageTitle>PowerPoint Presentation Editor</PageTitle>
+
+<div class="presentation-page">
+    <div class="presentation-toolbar">
+        <button class="new-presentation-button" type="button" @onclick="CreateBlankPresentationAsync">
+            New PowerPoint
+        </button>
+
+        <div>
+            <label class="open-presentation-button" for="powerpoint-file">
+                Open PowerPoint
+            </label>
+            <InputFile id="powerpoint-file"
+                       class="visually-hidden"
+                       accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation"
+                       OnChange="OpenPresentationAsync" />
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(fileName))
+        {
+            <span class="presentation-name" title="@fileName">@fileName</span>
+        }
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <div class="presentation-error" role="alert">@errorMessage</div>
+    }
+
+    <div class="powerpoint-workspace">
+        <div class="presentation-editor">
+            <SlideEditorView @ref="editor"
+                             AllowFileDrop="true"
+                             DocumentName="Presentation1"
+                             UserName="Blazor Office" />
+        </div>
+
+        <AgentChat />
+    </div>
+</div>
+
+@code {
+    private SlideEditorView? editor;
+    private string? fileName;
+    private string? errorMessage;
+
+    private async Task CreateBlankPresentationAsync()
+    {
+        errorMessage = null;
+
+        try
+        {
+            using var stream = SlideTemplates.Create("blank");
+            await editor!.OpenAsync(stream, "Presentation1.pptx");
+            fileName = null;
+        }
+        catch (Exception exception)
+        {
+            errorMessage = $"A new blank presentation could not be created: {exception.Message}";
+            Logger.LogError(exception, "Failed to create a blank PowerPoint presentation");
+        }
+    }
+
+    private async Task OpenPresentationAsync(InputFileChangeEventArgs args)
+    {
+        errorMessage = null;
+
+        var file = args.File;
+        if (!file.Name.EndsWith(".pptx", StringComparison.OrdinalIgnoreCase))
+        {
+            errorMessage = "Choose a .pptx PowerPoint presentation.";
+            Logger.LogWarning("Rejected unsupported file {FileName}", file.Name);
+            return;
+        }
+
+        try
+        {
+            await using var stream = file.OpenReadStream(25 * 1024 * 1024);
+            await editor!.OpenAsync(stream, file.Name);
+            fileName = file.Name;
+        }
+        catch (Exception exception)
+        {
+            errorMessage = $"The presentation could not be opened: {exception.Message}";
+            Logger.LogError(exception, "Failed to open PowerPoint presentation {FileName}", file.Name);
+        }
+    }
+}

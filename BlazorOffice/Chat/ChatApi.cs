@@ -6,6 +6,8 @@ using Microsoft.Agents.AI;
 using BlazorOffice.Client;
 using ChatOptions = Microsoft.Extensions.AI.ChatOptions;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace BlazorOffice.Chat;
 
@@ -21,7 +23,8 @@ public sealed class AgentChatConfigurationException(string message) : Exception(
 public sealed class FoundryAgentChatService(
     IConfiguration configuration,
     IHostEnvironment hostEnvironment,
-    Func<IHostEnvironment, TokenCredential>? credentialFactory = null) : IAgentChatService, IDisposable
+    Func<IHostEnvironment, TokenCredential>? credentialFactory = null,
+    ILoggerFactory? loggerFactory = null) : IAgentChatService, IDisposable
 {
     private readonly object agentLock = new();
     private AIAgent? agent;
@@ -116,9 +119,12 @@ public sealed class FoundryAgentChatService(
                     },
                     AIContextProviders = [createdSkills]
                 });
+            var loggedAgent = new AIAgentBuilder(createdAgent)
+                .UseLogging(loggerFactory ?? NullLoggerFactory.Instance)
+                .Build();
 
             skills = createdSkills;
-            return createdAgent;
+            return loggedAgent;
         }
         catch
         {

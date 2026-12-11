@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Azure.Core;
 using Azure.Identity;
+using Microsoft.Agents.AI;
 using BlazorOffice.Chat;
 using BlazorOffice.Client;
 using BlazorOffice.Client.Components;
@@ -9,6 +10,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
@@ -45,6 +47,26 @@ public class ChatFeatureTests
             .BuildServiceProvider();
 
         Assert.IsType<FoundryAgentChatService>(serviceProvider.GetRequiredService<IAgentChatService>());
+    }
+
+    [Fact]
+    public void AguiAgentUsesLoggingWrapperForStreamingFailures()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Foundry:ApiUrl"] = "https://example.openai.azure.com/api/projects/test",
+                ["Foundry:Model"] = "test-model"
+            })
+            .Build();
+        using var loggerFactory = LoggerFactory.Create(_ => { });
+        using var service = new FoundryAgentChatService(
+            configuration,
+            CreateHostEnvironment("Development"),
+            _ => new UnavailableTokenCredential(),
+            loggerFactory);
+
+        Assert.IsType<LoggingAgent>(service.GetAgent());
     }
 
     [Theory]
