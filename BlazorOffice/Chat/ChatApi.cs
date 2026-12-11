@@ -8,6 +8,9 @@ using ChatOptions = Microsoft.Extensions.AI.ChatOptions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using System.ClientModel;
+using Azure.AI.OpenAI;
+using Microsoft.Extensions.AI;
 
 namespace BlazorOffice.Chat;
 
@@ -104,21 +107,40 @@ public sealed class FoundryAgentChatService(
 
         try
         {
-            var credential = new SanitizingTokenCredential(
-                (credentialFactory ?? CreateCredential)(hostEnvironment),
-                GetCredentialUnavailableMessage());
-            var projectClient = new AIProjectClient(endpointUri, credential);
-            var createdAgent = projectClient.AsAIAgent(
+            var azureEndpoint = new Uri(endpointUri.GetLeftPart(UriPartial.Authority));
+            var model = configuration["Foundry:Model"]!;
+            AzureOpenAIClient azureClient;
+
+            var apiKey = configuration["Foundry:ApiKey"];
+            if (!string.IsNullOrWhiteSpace(apiKey))
+            {
+                azureClient = new AzureOpenAIClient(azureEndpoint, new ApiKeyCredential(apiKey));
+            }
+            else
+            {
+                var credential = new SanitizingTokenCredential(
+                    (credentialFactory ?? CreateCredential)(hostEnvironment),
+                    GetCredentialUnavailableMessage());
+                azureClient = new AzureOpenAIClient(azureEndpoint, credential);
+            }
+
+            var chatClient = azureClient
+                .GetChatClient(model)
+                .AsIChatClient();
+
+            var createdAgent = new ChatClientAgent(
+                chatClient,
                 new ChatClientAgentOptions
                 {
                     Name = "WordAssistant",
                     ChatOptions = new ChatOptions
                     {
-                        ModelId = configuration["Foundry:Model"],
+                        ModelId = model,
                         Instructions = instructions
                     },
                     AIContextProviders = [createdSkills]
-                });
+                },
+                loggerFactory ?? NullLoggerFactory.Instance);
             var loggedAgent = new AIAgentBuilder(createdAgent)
                 .UseLogging(loggerFactory ?? NullLoggerFactory.Instance)
                 .Build();
@@ -337,7 +359,7 @@ public sealed class ChatApi
         try
         {
             var reply = await chatService.GetReplyAsync(message, cancellationToken);
-            return Results.Ok(new ChatResponse(reply));
+            return Results.Ok(new BlazorOffice.Client.ChatResponse(reply));
         }
         catch (AgentChatConfigurationException exception)
         {
