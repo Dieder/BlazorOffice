@@ -18,6 +18,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\BlazorOffice.Api\BlazorOffice.Api.csproj" />
     <ProjectReference Include="..\BlazorOffice\BlazorOffice.csproj" />
     <ProjectReference Include="..\BlazorOffice.Client\BlazorOffice.Client.csproj" />
   </ItemGroup>

@@ -1,4 +1,4 @@
-namespace BlazorOffice.Client;
+namespace BlazorOffice.Api;
 
 public sealed record ChatRequest(string? Message);
 

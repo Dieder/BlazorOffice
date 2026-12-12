@@ -3,14 +3,16 @@ using Azure.Core;
 using Azure.Identity;
 using caveman.core;
 using Microsoft.Agents.AI;
-using BlazorOffice.Client;
 using ChatOptions = Microsoft.Extensions.AI.ChatOptions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using System.ClientModel;
-using Azure.AI.OpenAI;
+using System.ClientModel.Primitives;
 using Microsoft.Extensions.AI;
+using BlazorOffice.Api;
+using OpenAI;
+using OpenAI.Responses;
 
 namespace BlazorOffice.Chat;
 
@@ -29,6 +31,8 @@ public sealed class FoundryAgentChatService(
     Func<IHostEnvironment, TokenCredential>? credentialFactory = null,
     ILoggerFactory? loggerFactory = null) : IAgentChatService, IDisposable
 {
+    private const string AzureOpenAiScope = "https://ai.azure.com/.default";
+
     private readonly object agentLock = new();
     private AIAgent? agent;
     private AgentSkillsProvider? skills;
@@ -90,12 +94,7 @@ public sealed class FoundryAgentChatService(
             throw new AgentChatConfigurationException("Assistant instruction file instructions.md is empty.");
         }
 
-        var endpoint = configuration["Foundry:ApiUrl"]!;
-        if (!Uri.TryCreate(endpoint, UriKind.Absolute, out var endpointUri) ||
-            endpointUri.Scheme is not ("https" or "http"))
-        {
-            throw new AgentChatConfigurationException("Foundry:ApiUrl must be an absolute HTTP or HTTPS URL.");
-        }
+        var responsesEndpoint = NormalizeResponsesApiEndpoint(configuration["Foundry:ApiUrl"]!);
 
         var skillSource = new CachingAgentSkillsSource(
             new CompressingAgentSkillsSource(
@@ -107,26 +106,14 @@ public sealed class FoundryAgentChatService(
 
         try
         {
-            var azureEndpoint = new Uri(endpointUri.GetLeftPart(UriPartial.Authority));
             var model = configuration["Foundry:Model"]!;
-            AzureOpenAIClient azureClient;
-
             var apiKey = configuration["Foundry:ApiKey"];
-            if (!string.IsNullOrWhiteSpace(apiKey))
-            {
-                azureClient = new AzureOpenAIClient(azureEndpoint, new ApiKeyCredential(apiKey));
-            }
-            else
-            {
-                var credential = new SanitizingTokenCredential(
+            var credential = string.IsNullOrWhiteSpace(apiKey)
+                ? new SanitizingTokenCredential(
                     (credentialFactory ?? CreateCredential)(hostEnvironment),
-                    GetCredentialUnavailableMessage());
-                azureClient = new AzureOpenAIClient(azureEndpoint, credential);
-            }
-
-            var chatClient = azureClient
-                .GetChatClient(model)
-                .AsIChatClient();
+                    GetCredentialUnavailableMessage())
+                : null;
+            var chatClient = CreateResponsesChatClient(responsesEndpoint, model, apiKey, credential);
 
             var createdAgent = new ChatClientAgent(
                 chatClient,
@@ -174,6 +161,64 @@ public sealed class FoundryAgentChatService(
         environment.IsDevelopment()
             ? new DefaultAzureCredential()
             : new ManagedIdentityCredential(ManagedIdentityId.SystemAssigned);
+
+    internal static Uri NormalizeResponsesApiEndpoint(string configuredEndpoint)
+    {
+        if (!Uri.TryCreate(configuredEndpoint, UriKind.Absolute, out var endpoint) ||
+            endpoint.Scheme is not ("https" or "http") ||
+            !string.IsNullOrEmpty(endpoint.Query) ||
+            !string.IsNullOrEmpty(endpoint.Fragment))
+        {
+            throw new AgentChatConfigurationException(
+                "Foundry:ApiUrl must be an absolute HTTP or HTTPS Responses API URL without a query or fragment.");
+        }
+
+        var path = endpoint.AbsolutePath.TrimEnd('/');
+        if (path.EndsWith("/responses", StringComparison.OrdinalIgnoreCase))
+        {
+            path = path[..^"/responses".Length];
+        }
+
+        if (!path.EndsWith("/openai/v1", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new AgentChatConfigurationException(
+                "Foundry:ApiUrl must end in /openai/v1 or /openai/v1/responses.");
+        }
+
+        return new UriBuilder(endpoint)
+        {
+            Path = $"{path}/",
+            Query = string.Empty,
+            Fragment = string.Empty
+        }.Uri;
+    }
+
+#pragma warning disable OPENAI001
+    internal static IChatClient CreateResponsesChatClient(
+        Uri endpoint,
+        string model,
+        string? apiKey,
+        TokenCredential? credential)
+    {
+        var options = new OpenAIClientOptions { Endpoint = endpoint };
+
+        if (!string.IsNullOrWhiteSpace(apiKey))
+        {
+            return CreateResponsesChatClient(
+                new ResponsesClient(new ApiKeyCredential(apiKey), options),
+                model);
+        }
+
+        ArgumentNullException.ThrowIfNull(credential);
+        return CreateResponsesChatClient(
+            new ResponsesClient(new BearerTokenPolicy(credential, AzureOpenAiScope), options),
+            model);
+    }
+
+    private static IChatClient CreateResponsesChatClient(ResponsesClient responseClient, string model) =>
+        responseClient.AsIChatClient(model);
+
+#pragma warning restore OPENAI001
 
     private sealed class SanitizingTokenCredential(TokenCredential inner, string message) : TokenCredential
     {
@@ -359,7 +404,7 @@ public sealed class ChatApi
         try
         {
             var reply = await chatService.GetReplyAsync(message, cancellationToken);
-            return Results.Ok(new BlazorOffice.Client.ChatResponse(reply));
+            return Results.Ok(new BlazorOffice.Api.ChatResponse(reply));
         }
         catch (AgentChatConfigurationException exception)
         {

@@ -1,4 +1,7 @@
 <Solution>
-  <Project Path="BlazorOffice/BlazorOffice.csproj" />
+  <Project Path="BlazorOffice.Api/BlazorOffice.Api.csproj" Id="00377b4b-04be-4d74-9d7c-ee95de9b8fbb" />
+  <Project Path="BlazorOffice.Aspire/BlazorOffice.Aspire.AppHost/BlazorOffice.Aspire.AppHost.csproj" Id="a26918ad-de25-4c91-8a07-be7b0487ad23" />
+  <Project Path="BlazorOffice.Aspire/BlazorOffice.Aspire.ServiceDefaults/BlazorOffice.Aspire.ServiceDefaults.csproj" />
   <Project Path="BlazorOffice.Tests/BlazorOffice.Tests.csproj" />
+  <Project Path="BlazorOffice/BlazorOffice.csproj" />
 </Solution>

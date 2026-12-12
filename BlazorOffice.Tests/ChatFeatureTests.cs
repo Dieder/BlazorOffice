@@ -1,9 +1,9 @@
 using System.Text.Json;
 using Azure.Core;
 using Azure.Identity;
+using BlazorOffice.Api;
 using Microsoft.Agents.AI;
 using BlazorOffice.Chat;
-using BlazorOffice.Client;
 using BlazorOffice.Client.Components;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
@@ -12,6 +12,7 @@ using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using OpenAI.Responses;
 using Xunit;
 
 namespace BlazorOffice.Tests;
@@ -55,8 +56,8 @@ public class ChatFeatureTests
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["Foundry:ApiUrl"] = "https://example.openai.azure.com/api/projects/test",
-                ["Foundry:Model"] = "test-model"
+                ["Foundry:ApiUrl"] = "https://example.services.ai.azure.com/openai/v1/responses",
+                ["Foundry:Model"] = "gpt-6-luna"
             })
             .Build();
         using var loggerFactory = LoggerFactory.Create(_ => { });
@@ -70,6 +71,53 @@ public class ChatFeatureTests
     }
 
     [Theory]
+    [InlineData(
+        "https://dtimmerman-8480-resource.services.ai.azure.com/openai/v1/responses",
+        "https://dtimmerman-8480-resource.services.ai.azure.com/openai/v1/")]
+    [InlineData(
+        "https://dtimmerman-8480-resource.services.ai.azure.com/openai/v1/",
+        "https://dtimmerman-8480-resource.services.ai.azure.com/openai/v1/")]
+    [InlineData(
+        "https://dtimmerman-8480-resource.services.ai.azure.com/openai/v1/responses/",
+        "https://dtimmerman-8480-resource.services.ai.azure.com/openai/v1/")]
+    public void ResponsesEndpointIsNormalizedToVersionedApiRoot(string endpoint, string expected)
+    {
+        var normalized = FoundryAgentChatService.NormalizeResponsesApiEndpoint(endpoint);
+
+        Assert.Equal(new Uri(expected), normalized);
+    }
+
+    [Fact]
+#pragma warning disable OPENAI001
+    public void ResponsesProviderUsesNormalizedEndpointAndStreamingChatAdapter()
+    {
+        var endpoint = FoundryAgentChatService.NormalizeResponsesApiEndpoint(
+            "https://example.services.ai.azure.com/openai/v1/responses");
+        using var chatClient = FoundryAgentChatService.CreateResponsesChatClient(
+            endpoint,
+            "gpt-6-luna",
+            apiKey: null,
+            new UnavailableTokenCredential());
+        var responsesClient = chatClient.GetService(typeof(ResponsesClient)) as ResponsesClient;
+
+        Assert.NotNull(responsesClient);
+        Assert.Equal(endpoint, responsesClient.Endpoint);
+        Assert.Equal("OpenAIResponsesChatClient", chatClient.GetType().Name);
+    }
+#pragma warning restore OPENAI001
+
+    [Theory]
+    [InlineData("https://example.services.ai.azure.com/openai/v1/chat/completions")]
+    [InlineData("https://example.services.ai.azure.com/api/projects/test")]
+    public void NonResponsesEndpointsAreRejected(string endpoint)
+    {
+        var exception = Assert.Throws<AgentChatConfigurationException>(
+            () => FoundryAgentChatService.NormalizeResponsesApiEndpoint(endpoint));
+
+        Assert.Contains("/openai/v1/responses", exception.Message);
+    }
+
+    [Theory]
     [InlineData("Development", "Azure developer credential")]
     [InlineData("Production", "Managed identity")]
     public async Task UnavailableCredentialsReturnActionableConfigurationErrors(
@@ -79,8 +127,8 @@ public class ChatFeatureTests
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["Foundry:ApiUrl"] = "https://example.openai.azure.com/api/projects/test",
-                ["Foundry:Model"] = "test-model"
+                ["Foundry:ApiUrl"] = "https://example.services.ai.azure.com/openai/v1/responses",
+                ["Foundry:Model"] = "gpt-6-luna"
             })
             .Build();
         var environment = CreateHostEnvironment(environmentName);
@@ -127,14 +175,14 @@ public class ChatFeatureTests
     [Fact]
     public async Task ProviderFailuresReturnAnExplicitGatewayError()
     {
-        var service = new FakeAgentChatService { Exception = new InvalidOperationException("provider details") };
+        var service = new FakeAgentChatService { Exception = new HttpRequestException("private Responses API details") };
 
         var (statusCode, error) = await ExecuteAsync(
             await ChatApi.HandleAsync(new ChatRequest("Hello"), service, NullLogger<ChatApi>.Instance, CancellationToken.None));
 
         Assert.Equal(StatusCodes.Status502BadGateway, statusCode);
         Assert.Contains("provider could not complete", error);
-        Assert.DoesNotContain("provider details", error);
+        Assert.DoesNotContain("private Responses API details", error);
     }
 
     [Fact]
