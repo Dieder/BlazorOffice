@@ -22,3 +22,11 @@
 - Summarize changes.
 - List tests or checks performed.
 - Identify remaining risks or follow-up work.
+
+## Learning and retros
+- Use docs/ai/retro-template.md for repeated mistakes, missed checks,
+  or unclear repository guidance.
+- Prefer improving versioned instructions over relying on conversational memory.
+- Propose the smallest durable rule that would have prevented the issue.
+- Do not create retros for one-off mistakes without reusable lessons.
+
