@@ -11,10 +11,29 @@ builder.Services.AddSingleton<FoundryAgentChatService>();
 builder.Services.AddSingleton<IAgentChatService>(services =>
     services.GetRequiredService<FoundryAgentChatService>());
 builder.Services.AddAGUIServer();
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen(options =>
+{
+    options.SwaggerDoc("v1", new()
+    {
+        Title = "Blazor office API",
+        Version = "v1"
+    });
+});
+
 
 var app = builder.Build();
 
 app.MapDefaultEndpoints();
+
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI(options =>
+    {
+        options.SwaggerEndpoint("/swagger/v1/swagger.json", "Blazor office API v1");
+    });
+}
 
 if (!app.Environment.IsDevelopment())
 {

@@ -1,0 +1,75 @@
+name: Generate API documentation
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "11.0.x"
+
+      - name: Restore dependencies and tools
+        run: |
+          dotnet restore src/BlazorOffice.Api/BlazorOffice.Api.csproj
+          dotnet tool restore
+
+      - name: Build API
+        run: >
+          dotnet build src/BlazorOffice.Api/BlazorOffice.Api.csproj
+          --configuration Release
+          --no-restore
+
+      - name: Generate OpenAPI document
+        env:
+          ASPNETCORE_ENVIRONMENT: Development
+        run: |
+          mkdir -p docs
+          dotnet swagger tofile \
+            --output docs/openapi.json \
+            src/BlazorOffice.Api/bin/Release/net11.0/BlazorOffice.Api.dll \
+            v1
+
+      - name: Upload API documentation
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-documentation
+          path: docs/openapi.json
+          if-no-files-found: error
+      # Inside your existing generate job,
+      # after generating docs/openapi.json:
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: generate
+    runs-on: ubuntu-latest
+
+    permissions:
+      pages: write
+      id-token: write
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Deploy GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
