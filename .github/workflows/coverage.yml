@@ -1,0 +1,69 @@
+name: Coverage
+
+on:
+  pull_request:
+  push:
+    branches:
+      - master
+
+permissions:
+  contents: read
+
+jobs:
+  coverage:
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      pull-requests: write
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Restore
+        run: dotnet restore BlazorOffice.slnx
+
+      - name: Test with coverage
+        run: |
+          dotnet test BlazorOffice.slnx \
+            --collect:"XPlat Code Coverage" \
+            --results-directory TestResults
+
+      - name: Convert to Cobertura
+        run: |
+          dotnet tool install -g dotnet-reportgenerator-globaltool
+          reportgenerator \
+            -reports:"TestResults/**/coverage.cobertura.xml" \
+            -targetdir:"CoverageReport" \
+            -reporttypes:"Cobertura"
+
+      - name: Analyze Coverage
+        id: coverage
+        uses: ZeroWiggliness/CodeCoverageAdv@v1
+        with:
+          cobertura-file: CoverageReport/Cobertura.xml
+          output-file: CoverageReport/changed-only.xml
+          main-branch: master
+          coverage-threshold: "50 80"
+          coverage-changes-threshold: "80 90"
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Coverage Comment
+        if: github.event_name == 'pull_request'
+        uses: marocchino/sticky-pull-request-comment@v2
+        with:
+          header: coverage
+          message: |
+            ## Coverage
+
+            ${{ steps.coverage.outputs.coverage-markdown }}
+
+            ## Changed Files
+
+            ${{ steps.coverage.outputs.coverage-changes-markdown }}

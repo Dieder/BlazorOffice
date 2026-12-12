@@ -215,4 +215,4 @@ public void ComponentRendersCorrectly()
 - Implement virtualization for large lists
 - Lazy load components with `@if`
 - Minimize JavaScript interop calls
-- Use streaming rendering in .NET 8+
+- Use streaming rendering in .NET 8+az
